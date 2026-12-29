@@ -119,7 +119,7 @@ class GenerateStepsTests(unittest.TestCase):
             parse_generated_steps(reversed_steps, self.cues)
 
     @patch("steps.urllib.request.urlopen")
-    def test_generation_sends_transcript_to_gemini_and_parses_response(self, urlopen):
+    def test_generation_sends_transcript_to_groq_and_parses_response(self, urlopen):
         generated = {
             "summary": "Create a project, then open its source file.",
             "steps": [
@@ -132,12 +132,7 @@ class GenerateStepsTests(unittest.TestCase):
             ]
         }
         response = {
-            "steps": [
-                {
-                    "type": "model_output",
-                    "content": [{"type": "text", "text": json.dumps(generated)}],
-                }
-            ]
+            "choices": [{"message": {"content": json.dumps(generated)}}]
         }
 
         class FakeResponse:
@@ -156,15 +151,15 @@ class GenerateStepsTests(unittest.TestCase):
         self.assertEqual(guide["summary"], "Create a project, then open its source file.")
         self.assertEqual(guide["steps"][0]["timestamp"], "00:00:12.000")
         request = urlopen.call_args.args[0]
-        self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(
             request.full_url,
-            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            "https://api.groq.com/openai/v1/chat/completions",
         )
         payload = json.loads(request.data.decode())
-        self.assertEqual(payload["model"], "gemini-3.5-flash-lite")
-        self.assertEqual(payload["response_format"]["mime_type"], "application/json")
-        self.assertIn("Create a new project.", payload["input"])
+        self.assertEqual(payload["model"], "qwen/qwen3.8-27b")
+        self.assertEqual(payload["response_format"]["type"], "json_object")
+        self.assertIn("Create a new project.", payload["messages"][1]["content"])
 
 
 if __name__ == "__main__":

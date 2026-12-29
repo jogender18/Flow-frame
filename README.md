@@ -5,24 +5,27 @@ timestamped learning steps.
 
 FlowFrame embeds YouTube videos but does not download them or scrape captions.
 Provide a timestamped transcript directly or upload a WebVTT (`.vtt`) caption
-file. The transcript is sent to Google Gemini to generate an explanation and
-steps; the YouTube
-video URL is not sent to Gemini. Generated timestamps must match transcript
-cue times, and each supporting excerpt must appear in the supplied transcript.
-Step generation uses Gemini 3.5 Flash Lite through the Gemini Interactions API.
+file. The transcript is sent to Groq to generate an explanation and steps; the
+YouTube video URL is not sent to the model. Generated timestamps must match
+transcript cue times, and each supporting excerpt must appear in the supplied
+transcript.
+Step generation uses Qwen 3.8 27B, an open-weight model hosted by Groq.
 
 ## Requirements
 
 - Python 3.10+
-- A Google Gemini API key
+- A Groq API key
 
 ## Run locally
 
 ```sh
 python -m venv .venv
-source .venv/bin/activate
+# Git Bash on Windows:
+source .venv/Scripts/activate
+# macOS or Linux:
+# source .venv/bin/activate
 pip install -r requirements.txt
-export GEMINI_API_KEY="your-api-key"
+export GROQ_API_KEY="your-api-key"
 flask --app app run --debug
 ```
 

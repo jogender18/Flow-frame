@@ -8,28 +8,8 @@ from typing import Any
 from transcripts import TranscriptCue, format_timestamp, parse_timestamp
 
 
-MODEL = "gemini-3.5-flash-lite"
-GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
-STEP_RESPONSE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "summary": {"type": "string"},
-        "steps": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string"},
-                    "explanation": {"type": "string"},
-                    "timestamp": {"type": "string"},
-                    "excerpt": {"type": "string"},
-                },
-                "required": ["title", "explanation", "timestamp", "excerpt"],
-            },
-        }
-    },
-    "required": ["summary", "steps"],
-}
+MODEL = "qwen/qwen3.8-27b"
+GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 
 
 class StepGenerationError(RuntimeError):
@@ -49,17 +29,19 @@ def _normalized_text(value: str) -> str:
 def parse_generated_steps(
     response_text: str, cues: Sequence[TranscriptCue]
 ) -> list[dict[str, Any]]:
+    if not isinstance(response_text, str):
+        raise StepGenerationError("The model returned invalid JSON.")
     try:
         payload = json.loads(response_text)
     except json.JSONDecodeError as error:
-        raise StepGenerationError("Gemini returned invalid JSON.") from error
+        raise StepGenerationError("The model returned invalid JSON.") from error
 
     if not isinstance(payload, dict) or not isinstance(payload.get("steps"), list):
-        raise StepGenerationError("Gemini returned an unexpected step format.")
+        raise StepGenerationError("The model returned an unexpected step format.")
     if not payload["steps"]:
-        raise StepGenerationError("Gemini did not find any actionable steps.")
+        raise StepGenerationError("The model did not find any actionable steps.")
     if len(payload["steps"]) > 20:
-        raise StepGenerationError("Gemini returned too many steps; try a shorter transcript.")
+        raise StepGenerationError("The model returned too many steps; try a shorter transcript.")
 
     cues_by_time: dict[float, list[TranscriptCue]] = {}
     for cue in cues:
@@ -69,7 +51,7 @@ def parse_generated_steps(
 
     for item in payload["steps"]:
         if not isinstance(item, dict):
-            raise StepGenerationError("Gemini returned a malformed step.")
+            raise StepGenerationError("The model returned a malformed step.")
         title = item.get("title")
         explanation = item.get("explanation")
         timestamp = item.get("timestamp")
@@ -120,14 +102,16 @@ def parse_generated_steps(
 def parse_generated_guide(
     response_text: str, cues: Sequence[TranscriptCue]
 ) -> dict[str, Any]:
+    if not isinstance(response_text, str):
+        raise StepGenerationError("The model returned invalid JSON.")
     try:
         payload = json.loads(response_text)
     except json.JSONDecodeError as error:
-        raise StepGenerationError("Gemini returned invalid JSON.") from error
+        raise StepGenerationError("The model returned invalid JSON.") from error
 
     summary = payload.get("summary") if isinstance(payload, dict) else None
     if not isinstance(summary, str) or not summary.strip():
-        raise StepGenerationError("Gemini did not return a plain-language explanation.")
+        raise StepGenerationError("The model did not return a plain-language explanation.")
 
     return {
         "summary": summary.strip()[:800],
@@ -138,10 +122,10 @@ def parse_generated_guide(
 def generate_guide(
     cues: Sequence[TranscriptCue], *, api_key: str | None = None
 ) -> dict[str, Any]:
-    api_key = api_key or os.environ.get("GEMINI_API_KEY")
+    api_key = api_key or os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise StepGenerationError(
-            "Gemini is not configured. Set the GEMINI_API_KEY environment variable."
+            "Groq is not configured. Set the GROQ_API_KEY environment variable."
         )
 
     prompt = (
@@ -160,18 +144,27 @@ def generate_guide(
     body = json.dumps(
         {
             "model": MODEL,
-            "input": prompt,
-            "response_format": {
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": STEP_RESPONSE_SCHEMA,
-            },
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Explain software tutorials for beginners using only "
+                        "transcript evidence. Return a JSON object only."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.2,
         }
     ).encode("utf-8")
     request = urllib.request.Request(
-        GEMINI_ENDPOINT,
+        GROQ_ENDPOINT,
         data=body,
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
         method="POST",
     )
 
@@ -185,25 +178,19 @@ def generate_guide(
             )
         except (json.JSONDecodeError, UnicodeDecodeError):
             detail = ""
-        message = f"Gemini request failed ({error.code})."
+        message = f"Groq request failed ({error.code})."
         if detail:
             message = f"{message} {detail}"
         raise StepGenerationError(message) from error
     except (urllib.error.URLError, TimeoutError) as error:
         raise StepGenerationError(
-            "Could not reach the Gemini API or the request timed out. Try again."
+            "Could not reach the Groq API or the request timed out. Try again."
         ) from error
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, IndexError, TypeError) as error:
-        raise StepGenerationError("Gemini returned an unreadable response.") from error
+        raise StepGenerationError("Groq returned an unreadable response.") from error
 
     try:
-        response_text = next(
-            block["text"]
-            for step in result["steps"]
-            if step.get("type") == "model_output"
-            for block in step.get("content", [])
-            if block.get("type") == "text" and isinstance(block.get("text"), str)
-        )
-    except (AttributeError, KeyError, IndexError, TypeError, StopIteration) as error:
-        raise StepGenerationError("Gemini returned no generated steps.") from error
+        response_text = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as error:
+        raise StepGenerationError("Groq returned no generated steps.") from error
     return parse_generated_guide(response_text, cues)
