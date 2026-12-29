@@ -7,6 +7,7 @@ Provide a timestamped transcript directly or upload a WebVTT (`.vtt`) caption
 file. The transcript is sent to Google Gemini to generate steps; the YouTube
 video URL is not sent to Gemini. Generated timestamps must match transcript
 cue times, and each supporting excerpt must appear in the supplied transcript.
+Step generation uses Gemini 3.5 Flash Lite through the Gemini Interactions API.
 
 ## Requirements
 

@@ -8,11 +8,27 @@ from typing import Any
 from transcripts import TranscriptCue, format_timestamp, parse_timestamp
 
 
-MODEL = "gemini-2.5-flash"
-GEMINI_ENDPOINT = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    f"{MODEL}:generateContent"
-)
+MODEL = "gemini-3.5-flash-lite"
+GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
+STEP_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "steps": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "explanation": {"type": "string"},
+                    "timestamp": {"type": "string"},
+                    "excerpt": {"type": "string"},
+                },
+                "required": ["title", "explanation", "timestamp", "excerpt"],
+            },
+        }
+    },
+    "required": ["steps"],
+}
 
 
 class StepGenerationError(RuntimeError):
@@ -122,8 +138,13 @@ def generate_steps(
     )
     body = json.dumps(
         {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json"},
+            "model": MODEL,
+            "input": prompt,
+            "response_format": {
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": STEP_RESPONSE_SCHEMA,
+            },
         }
     ).encode("utf-8")
     request = urllib.request.Request(
@@ -155,7 +176,13 @@ def generate_steps(
         raise StepGenerationError("Gemini returned an unreadable response.") from error
 
     try:
-        response_text = result["candidates"][0]["content"]["parts"][0]["text"]
-    except (KeyError, IndexError, TypeError) as error:
+        response_text = next(
+            block["text"]
+            for step in result["steps"]
+            if step.get("type") == "model_output"
+            for block in step.get("content", [])
+            if block.get("type") == "text" and isinstance(block.get("text"), str)
+        )
+    except (AttributeError, KeyError, IndexError, TypeError, StopIteration) as error:
         raise StepGenerationError("Gemini returned no generated steps.") from error
     return parse_generated_steps(response_text, cues)

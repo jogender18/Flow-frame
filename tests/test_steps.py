@@ -103,8 +103,11 @@ class GenerateStepsTests(unittest.TestCase):
             ]
         }
         response = {
-            "candidates": [
-                {"content": {"parts": [{"text": json.dumps(generated)}]}}
+            "steps": [
+                {
+                    "type": "model_output",
+                    "content": [{"type": "text", "text": json.dumps(generated)}],
+                }
             ]
         }
 
@@ -124,7 +127,14 @@ class GenerateStepsTests(unittest.TestCase):
         self.assertEqual(steps[0]["timestamp"], "00:00:12.000")
         request = urlopen.call_args.args[0]
         self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
-        self.assertIn("Create a new project.", request.data.decode())
+        self.assertEqual(
+            request.full_url,
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+        )
+        payload = json.loads(request.data.decode())
+        self.assertEqual(payload["model"], "gemini-3.5-flash-lite")
+        self.assertEqual(payload["response_format"]["mime_type"], "application/json")
+        self.assertIn("Create a new project.", payload["input"])
 
 
 if __name__ == "__main__":
