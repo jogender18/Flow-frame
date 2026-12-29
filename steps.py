@@ -13,6 +13,7 @@ GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions
 STEP_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
+        "summary": {"type": "string"},
         "steps": {
             "type": "array",
             "items": {
@@ -27,7 +28,7 @@ STEP_RESPONSE_SCHEMA = {
             },
         }
     },
-    "required": ["steps"],
+    "required": ["summary", "steps"],
 }
 
 
@@ -116,9 +117,27 @@ def parse_generated_steps(
     return steps
 
 
-def generate_steps(
+def parse_generated_guide(
+    response_text: str, cues: Sequence[TranscriptCue]
+) -> dict[str, Any]:
+    try:
+        payload = json.loads(response_text)
+    except json.JSONDecodeError as error:
+        raise StepGenerationError("Gemini returned invalid JSON.") from error
+
+    summary = payload.get("summary") if isinstance(payload, dict) else None
+    if not isinstance(summary, str) or not summary.strip():
+        raise StepGenerationError("Gemini did not return a plain-language explanation.")
+
+    return {
+        "summary": summary.strip()[:800],
+        "steps": parse_generated_steps(response_text, cues),
+    }
+
+
+def generate_guide(
     cues: Sequence[TranscriptCue], *, api_key: str | None = None
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     api_key = api_key or os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise StepGenerationError(
@@ -126,14 +145,16 @@ def generate_steps(
         )
 
     prompt = (
-        "Turn this timestamped software tutorial transcript into an ordered list "
-        "of up to 12 practical learning steps. Use only actions explicitly supported "
-        "by the transcript. Do not add background knowledge or infer actions. "
-        "Each step must have a short title, concise explanation, timestamp copied "
-        "exactly from a cue start, and an exact supporting excerpt copied from the "
-        "cue at that timestamp. Return only JSON with this shape: "
-        '{"steps":[{"title":"...","explanation":"...","timestamp":"HH:MM:SS.mmm",'
-        '"excerpt":"..."}]}\n\nTranscript:\n'
+        "Explain this software tutorial transcript for a beginner, using only "
+        "information explicitly supported by the transcript. First write a short, "
+        "plain-language summary (2 to 4 sentences) that explains the main idea "
+        "without jargon or invented details. Then create an ordered list of up to "
+        "12 practical learning steps. Each step must have a short title, concise "
+        "explanation, timestamp copied exactly from a cue start, and an exact "
+        "supporting excerpt copied from the cue at that timestamp. Return only JSON "
+        "with this shape: "
+        '{"summary":"...","steps":[{"title":"...","explanation":"...",'
+        '"timestamp":"HH:MM:SS.mmm","excerpt":"..."}]}\n\nTranscript:\n'
         f"{_transcript_for_prompt(cues)}"
     )
     body = json.dumps(
@@ -185,4 +206,4 @@ def generate_steps(
         )
     except (AttributeError, KeyError, IndexError, TypeError, StopIteration) as error:
         raise StepGenerationError("Gemini returned no generated steps.") from error
-    return parse_generated_steps(response_text, cues)
+    return parse_generated_guide(response_text, cues)

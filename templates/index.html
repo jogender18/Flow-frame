@@ -3,140 +3,203 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f6f8">
-    <title>FlowFrame — learn one step at a time</title>
+    <meta name="theme-color" content="#f3f7fd">
+    <title>FlowFrame — make tutorials make sense</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="FlowFrame home">
         <span class="brand-mark" aria-hidden="true">F</span>
-        <span>FlowFrame</span>
+        <span class="brand-copy"><strong>FlowFrame</strong><small>Learn by understanding</small></span>
       </a>
-      <span class="topbar-note">A clearer way to learn from tutorials</span>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-active" href="#learn">Learn</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#guide">Your guide</a>
+      </nav>
+      <a class="nav-cta" href="#create">Start learning <span aria-hidden="true">→</span></a>
     </header>
 
-    <main class="page">
-      <section class="intro">
-        <p class="eyebrow">VIDEO → LEARNING GUIDE</p>
-        <h1>Make every tutorial <span>easier to follow.</span></h1>
-        <p class="intro-copy">Turn a timestamped transcript into a practical, editable sequence of steps.</p>
-      </section>
+    <main>
+      <section class="hero page-width" id="learn">
+        <div class="hero-copy">
+          <p class="hero-badge"><span class="badge-spark" aria-hidden="true">✳</span> A calmer way to learn from video</p>
+          <h1>See how tutorials <span>really work.</span></h1>
+          <p class="hero-description">Turn a tutorial into a simple explanation and clear steps you can follow at your own pace.</p>
+          <div class="hero-actions">
+            <a class="hero-primary" href="#create"><span aria-hidden="true">▶</span> Start learning</a>
+            <a class="hero-secondary" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="hero-note"><span aria-hidden="true">✓</span> Based on the transcript. No made-up steps.</p>
+        </div>
 
-      <section class="input-card" aria-labelledby="source-heading">
-        <div class="section-heading">
-          <span class="step-number">01</span>
-          <div>
-            <h2 id="source-heading">Add your tutorial</h2>
-            <p>Paste a YouTube link and provide its transcript.</p>
+        <div class="hero-art" id="how-it-works" role="img" aria-label="FlowFrame turns a tutorial video into a simple explanation and timestamped steps">
+          <p class="art-caption">ONE VIDEO. A CLEARER WAY TO LEARN.</p>
+          <div class="learning-diagram">
+            <div class="diagram-node diagram-video">
+              <span class="node-icon" aria-hidden="true">▶</span>
+              <span><strong>Tutorial</strong><small>Watch the idea</small></span>
+            </div>
+            <span class="diagram-line line-video" aria-hidden="true"></span>
+            <div class="diagram-center">
+              <span class="center-mark" aria-hidden="true">F</span>
+              <strong>FlowFrame</strong>
+              <small>makes it clear</small>
+            </div>
+            <span class="diagram-line line-summary" aria-hidden="true"></span>
+            <span class="diagram-line line-steps" aria-hidden="true"></span>
+            <div class="diagram-node diagram-summary">
+              <span class="node-icon" aria-hidden="true">✦</span>
+              <span><strong>Simple explanation</strong><small>Understand the big idea</small></span>
+            </div>
+            <div class="diagram-node diagram-steps">
+              <span class="node-icon steps-icon" aria-hidden="true">01</span>
+              <span><strong>Timestamped steps</strong><small>Follow along as you watch</small></span>
+            </div>
+            <div class="art-footer"><span class="footer-dot"></span> Your pace, your learning path</div>
           </div>
         </div>
-        <form method="post" enctype="multipart/form-data" id="generate-form">
-          <label for="video_url">YouTube video link</label>
-          <input
-            id="video_url"
-            name="video_url"
-            type="url"
-            placeholder="https://www.youtube.com/watch?v=..."
-            value="{{ video_url }}"
-            required
-          >
-
-          <div class="transcript-label">
-            <label for="transcript_text">Timestamped transcript</label>
-            <span>Paste or upload .vtt</span>
-          </div>
-          <textarea
-            id="transcript_text"
-            name="transcript_text"
-            rows="6"
-            placeholder="[00:00:12] Open the terminal and create a new project..."
-          >{{ transcript_text }}</textarea>
-          <label class="upload-control" for="transcript_file">
-            <span class="upload-icon" aria-hidden="true">↑</span>
-            <span><strong>Choose a .vtt file</strong><small>WebVTT captions, up to 2 MB</small></span>
-            <input id="transcript_file" name="transcript_file" type="file" accept=".vtt,text/vtt">
-          </label>
-          <p class="privacy-note">The transcript is sent to Google Gemini to generate steps. FlowFrame does not fetch YouTube captions or download videos.</p>
-          <button class="primary-button" type="submit" id="generate-button">
-            <span>Generate learning steps</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-          <p class="loading-message" id="loading-message" role="status" hidden>Reading the transcript and building your guide…</p>
-        </form>
-        {% if error %}
-          <div class="alert" role="alert">{{ error }}</div>
-        {% endif %}
       </section>
 
-      <section class="workspace" aria-label="Video and learning steps">
-        <section class="video-panel panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">YOUR VIDEO</p>
-              <h2>Watch &amp; learn</h2>
-            </div>
-            {% if video_id %}<span class="video-status">Ready</span>{% endif %}
-          </div>
-          {% if video_id %}
-            <div class="video-frame">
-              <iframe
-                id="video-player"
-                src="https://www.youtube-nocookie.com/embed/{{ video_id }}"
-                title="YouTube tutorial video"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowfullscreen
-              ></iframe>
-            </div>
-          {% else %}
-            <div class="video-placeholder">
-              <span class="play-mark" aria-hidden="true">▶</span>
-              <p>Your tutorial will appear here</p>
-              <small>Paste a YouTube link to get started</small>
-            </div>
-          {% endif %}
-        </section>
+      <section class="create-section page-width" id="create" aria-labelledby="source-heading">
+        <div class="create-intro">
+          <p class="eyebrow">START HERE</p>
+          <h2 id="source-heading">Bring a tutorial</h2>
+          <p>Share a YouTube link and its timestamped transcript. We’ll make the ideas easier to follow.</p>
+        </div>
+        <div class="input-card">
+          <form method="post" enctype="multipart/form-data" id="generate-form">
+            <label for="video_url">YouTube video link</label>
+            <input
+              id="video_url"
+              name="video_url"
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=..."
+              value="{{ video_url }}"
+              required
+            >
 
-        <section class="steps-panel panel" aria-live="polite">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">YOUR GUIDE</p>
-              <h2>Learning steps</h2>
+            <div class="transcript-label">
+              <label for="transcript_text">Timestamped transcript</label>
+              <span>Paste or upload .vtt</span>
             </div>
-            {% if steps %}<span class="step-count">{{ steps|length }} steps</span>{% endif %}
-          </div>
-          {% if steps %}
-            <ol class="steps-list">
-              {% for step in steps %}
-                <li class="step-card">
-                  <div class="step-card-top">
-                    <label class="visually-hidden" for="step-timestamp-{{ loop.index }}">Step timestamp</label>
-                    <input class="step-timestamp" id="step-timestamp-{{ loop.index }}" value="{{ step.timestamp }}">
-                    <button
-                      class="timestamp-button"
-                      type="button"
-                      aria-label="Jump to step timestamp"
-                    >Jump to video ↗</button>
-                    <button class="remove-step" type="button" aria-label="Remove step">×</button>
-                  </div>
-                  <label class="visually-hidden" for="step-title-{{ loop.index }}">Step title</label>
-                  <input class="step-title" id="step-title-{{ loop.index }}" value="{{ step.title }}">
-                  <label class="visually-hidden" for="step-explanation-{{ loop.index }}">Step explanation</label>
-                  <textarea class="step-explanation" id="step-explanation-{{ loop.index }}" rows="2">{{ step.explanation }}</textarea>
-                  <label class="visually-hidden" for="step-excerpt-{{ loop.index }}">Supporting transcript excerpt</label>
-                  <textarea class="step-excerpt" id="step-excerpt-{{ loop.index }}" rows="2">{{ step.excerpt }}</textarea>
-                </li>
-              {% endfor %}
-            </ol>
-          {% else %}
-            <div class="empty-state">
-              <span class="empty-icon" aria-hidden="true">✳</span>
-              <h3>Your steps will appear here</h3>
-              <p>Provide a timestamped transcript to create an editable guide grounded in the tutorial.</p>
-            </div>
+            <textarea
+              id="transcript_text"
+              name="transcript_text"
+              rows="5"
+              placeholder="[00:00:12] Open the terminal and create a new project..."
+            >{{ transcript_text }}</textarea>
+            <label class="upload-control" for="transcript_file">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <span><strong>Choose a .vtt file</strong><small>WebVTT captions, up to 2 MB</small></span>
+              <input id="transcript_file" name="transcript_file" type="file" accept=".vtt,text/vtt">
+            </label>
+            <p class="privacy-note">Your transcript is sent to Google Gemini to create the guide. FlowFrame does not fetch YouTube captions or download videos.</p>
+            <button class="primary-button" type="submit" id="generate-button">
+              <span>Explain this tutorial</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <p class="loading-message" id="loading-message" role="status" hidden>Making the tutorial easier to understand…</p>
+          </form>
+          {% if error %}
+            <div class="alert" role="alert">{{ error }}</div>
           {% endif %}
-        </section>
+        </div>
+      </section>
+
+      <section class="results-section page-width" id="guide" aria-label="Your tutorial guide">
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow">YOUR LEARNING GUIDE</p>
+            <h2>Understand it, then do it.</h2>
+          </div>
+          {% if steps %}<span class="step-count">{{ steps|length }} steps</span>{% endif %}
+        </div>
+        <div class="results-grid">
+          <section class="video-panel panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">THE TUTORIAL</p>
+                <h3>Watch &amp; learn</h3>
+              </div>
+              {% if video_id %}<span class="video-status">Ready</span>{% endif %}
+            </div>
+            {% if video_id %}
+              <div class="video-frame">
+                <iframe
+                  id="video-player"
+                  src="https://www.youtube-nocookie.com/embed/{{ video_id }}"
+                  title="YouTube tutorial video"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowfullscreen
+                ></iframe>
+              </div>
+            {% else %}
+              <div class="video-placeholder">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <p>Your tutorial will appear here</p>
+                <small>Start with a YouTube link above</small>
+              </div>
+            {% endif %}
+          </section>
+
+          <section class="summary-panel panel" aria-live="polite">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">THE BIG IDEA</p>
+                <h3>In simple words</h3>
+              </div>
+              <span class="summary-spark" aria-hidden="true">✦</span>
+            </div>
+            {% if summary %}
+              <p class="summary-copy">{{ summary }}</p>
+              <p class="summary-footnote"><span aria-hidden="true">✓</span> Explained from your transcript</p>
+            {% else %}
+              <div class="summary-empty">
+                <span aria-hidden="true">✦</span>
+                <p>Your plain-language explanation will show up here.</p>
+              </div>
+            {% endif %}
+          </section>
+
+          <section class="steps-panel panel" aria-live="polite">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">FOLLOW ALONG</p>
+                <h3>Step by step</h3>
+              </div>
+              <small class="edit-hint">Click text to edit</small>
+            </div>
+            {% if steps %}
+              <ol class="steps-list">
+                {% for step in steps %}
+                  <li class="step-card">
+                    <div class="step-card-top">
+                      <label class="visually-hidden" for="step-timestamp-{{ loop.index }}">Step timestamp</label>
+                      <input class="step-timestamp" id="step-timestamp-{{ loop.index }}" value="{{ step.timestamp }}">
+                      <button class="timestamp-button" type="button" aria-label="Jump to step timestamp">Jump to video ↗</button>
+                      <button class="remove-step" type="button" aria-label="Remove step">×</button>
+                    </div>
+                    <label class="visually-hidden" for="step-title-{{ loop.index }}">Step title</label>
+                    <input class="step-title" id="step-title-{{ loop.index }}" value="{{ step.title }}">
+                    <label class="visually-hidden" for="step-explanation-{{ loop.index }}">Step explanation</label>
+                    <textarea class="step-explanation" id="step-explanation-{{ loop.index }}" rows="2">{{ step.explanation }}</textarea>
+                    <label class="visually-hidden" for="step-excerpt-{{ loop.index }}">Supporting transcript excerpt</label>
+                    <textarea class="step-excerpt" id="step-excerpt-{{ loop.index }}" rows="2">{{ step.excerpt }}</textarea>
+                  </li>
+                {% endfor %}
+              </ol>
+            {% else %}
+              <div class="empty-state">
+                <span class="empty-icon" aria-hidden="true">01</span>
+                <h4>Your steps will appear here</h4>
+                <p>Each one will be grounded in the transcript and linked to its moment in the video.</p>
+              </div>
+            {% endif %}
+          </section>
+        </div>
       </section>
     </main>
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>

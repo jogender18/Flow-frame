@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app import app, youtube_video_id
 
@@ -28,6 +29,34 @@ class FlowFrameRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"does not scrape YouTube captions", response.data)
         self.assertIn(b"Your steps will appear here", response.data)
+
+    @patch("app.generate_guide")
+    def test_displays_simple_explanation_before_timestamped_steps(self, generate_guide):
+        generate_guide.return_value = {
+            "summary": "First make a project, then open its main file.",
+            "steps": [
+                {
+                    "title": "Create the project",
+                    "explanation": "Start a new project.",
+                    "timestamp": "00:00:12.000",
+                    "seconds": 12.0,
+                    "excerpt": "Create a new project.",
+                }
+            ],
+        }
+
+        response = self.client.post(
+            "/",
+            data={
+                "video_url": "https://youtu.be/abcdefghijk",
+                "transcript_text": "[00:00:12] Create a new project.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"In simple words", response.data)
+        self.assertIn(b"First make a project, then open its main file.", response.data)
+        self.assertIn(b"Step by step", response.data)
 
 
 if __name__ == "__main__":

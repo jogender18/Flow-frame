@@ -1,10 +1,12 @@
 # FlowFrame
 
-Turn tutorial transcripts into editable, timestamped learning steps.
+Turn a tutorial transcript into a plain-language explanation and editable,
+timestamped learning steps.
 
 FlowFrame embeds YouTube videos but does not download them or scrape captions.
 Provide a timestamped transcript directly or upload a WebVTT (`.vtt`) caption
-file. The transcript is sent to Google Gemini to generate steps; the YouTube
+file. The transcript is sent to Google Gemini to generate an explanation and
+steps; the YouTube
 video URL is not sent to Gemini. Generated timestamps must match transcript
 cue times, and each supporting excerpt must appear in the supplied transcript.
 Step generation uses Gemini 3.5 Flash Lite through the Gemini Interactions API.

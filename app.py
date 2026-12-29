@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 from flask import Flask, render_template, request
 from werkzeug.utils import secure_filename
 
-from steps import StepGenerationError, generate_steps
+from steps import StepGenerationError, generate_guide
 from transcripts import TranscriptError, parse_transcript
 
 
@@ -39,6 +39,7 @@ def _render_page(
     video_url: str = "",
     video_id: str | None = None,
     transcript_text: str = "",
+    summary: str | None = None,
     steps: list[dict] | None = None,
     error: str | None = None,
 ):
@@ -47,6 +48,7 @@ def _render_page(
         video_url=video_url,
         video_id=video_id,
         transcript_text=transcript_text,
+        summary=summary,
         steps=steps or [],
         error=error,
     )
@@ -99,7 +101,7 @@ def index():
 
     try:
         cues = parse_transcript(transcript_text, is_vtt=is_vtt)
-        generated_steps = generate_steps(cues)
+        guide = generate_guide(cues)
     except (TranscriptError, StepGenerationError) as error:
         return _render_page(
             video_url=video_url,
@@ -108,7 +110,12 @@ def index():
             error=str(error),
         )
 
-    return _render_page(video_url=video_url, video_id=video_id, steps=generated_steps)
+    return _render_page(
+        video_url=video_url,
+        video_id=video_id,
+        summary=guide["summary"],
+        steps=guide["steps"],
+    )
 
 
 @app.errorhandler(413)

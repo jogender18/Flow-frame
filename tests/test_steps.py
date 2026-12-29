@@ -2,7 +2,12 @@ import json
 import unittest
 from unittest.mock import patch
 
-from steps import StepGenerationError, generate_steps, parse_generated_steps
+from steps import (
+    StepGenerationError,
+    generate_guide,
+    parse_generated_guide,
+    parse_generated_steps,
+)
 from transcripts import TranscriptCue
 
 
@@ -16,6 +21,7 @@ class GenerateStepsTests(unittest.TestCase):
     def test_parses_grounded_steps_in_video_order(self):
         response = json.dumps(
             {
+                "summary": "Create a project, then open its source file.",
                 "steps": [
                     {
                         "title": "Create the project",
@@ -37,6 +43,28 @@ class GenerateStepsTests(unittest.TestCase):
 
         self.assertEqual([step["seconds"] for step in steps], [12, 24])
         self.assertEqual(steps[0]["excerpt"], "Create a new project.")
+
+    def test_parses_plain_language_guide_summary(self):
+        response = json.dumps(
+            {
+                "summary": "First make a new project. Then open its main file.",
+                "steps": [
+                    {
+                        "title": "Create the project",
+                        "explanation": "Start a new project.",
+                        "timestamp": "00:00:12.000",
+                        "excerpt": "Create a new project.",
+                    }
+                ],
+            }
+        )
+
+        guide = parse_generated_guide(response, self.cues)
+
+        self.assertEqual(
+            guide["summary"], "First make a new project. Then open its main file."
+        )
+        self.assertEqual(len(guide["steps"]), 1)
 
     def test_rejects_unmatched_excerpt_and_out_of_order_timestamps(self):
         bad_excerpt = json.dumps(
@@ -93,6 +121,7 @@ class GenerateStepsTests(unittest.TestCase):
     @patch("steps.urllib.request.urlopen")
     def test_generation_sends_transcript_to_gemini_and_parses_response(self, urlopen):
         generated = {
+            "summary": "Create a project, then open its source file.",
             "steps": [
                 {
                     "title": "Create the project",
@@ -122,9 +151,10 @@ class GenerateStepsTests(unittest.TestCase):
                 return json.dumps(response).encode()
 
         urlopen.return_value = FakeResponse()
-        steps = generate_steps(self.cues, api_key="test-key")
+        guide = generate_guide(self.cues, api_key="test-key")
 
-        self.assertEqual(steps[0]["timestamp"], "00:00:12.000")
+        self.assertEqual(guide["summary"], "Create a project, then open its source file.")
+        self.assertEqual(guide["steps"][0]["timestamp"], "00:00:12.000")
         request = urlopen.call_args.args[0]
         self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
         self.assertEqual(
