@@ -57,6 +57,8 @@ class FlowFrameRouteTests(unittest.TestCase):
         self.assertIn(b"In simple words", response.data)
         self.assertIn(b"First make a project, then open its main file.", response.data)
         self.assertIn(b"Step by step", response.data)
+        self.assertIn(b'id="step-map"', response.data)
+        self.assertIn(b"Create the project", response.data)
 
 
 if __name__ == "__main__":
