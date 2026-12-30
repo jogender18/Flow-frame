@@ -36,7 +36,8 @@ transcript excerpt.
 ## Technology
 
 - **App:** Python 3.10+, Flask, Jinja templates, vanilla JavaScript and CSS.
-- **Generation:** Qwen 3.8 27B open-weight model, served by Groq.
+- **Generation:** Configurable OpenAI-compatible chat API, including local Ollama
+  or a hosted provider.
 - **Tests:** Python `unittest`.
 
 ## Privacy and current limitations
@@ -45,10 +46,11 @@ transcript excerpt.
   scrape captions.
 - Caption retrieval is not implemented. Learners must provide timestamped
   transcript text or a `.vtt` file.
-- The transcript is sent to Groq for generation; the YouTube URL is not sent to
-  the model.
-- Generation requires a Groq API key and is unavailable if the Groq service is
-  unavailable. There is no local-model fallback yet.
+- The transcript is sent to the configured model provider; the YouTube URL is
+  not sent to the model. With Ollama, inference runs on the machine hosting
+  FlowFrame. With a hosted provider, review that provider's data-retention terms.
+- Groq remains the default for backward compatibility. There is no automatic
+  provider failover; select another backend through environment variables.
 - Accounts, quizzes, payments, and broad support for every video type are
   outside the MVP.
 
@@ -72,15 +74,46 @@ source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 ```
 
-Set your Groq API key and start the app:
+Choose a generation provider, then start the app.
+
+For local development with Ollama, install Ollama, pull a model, and set its
+exact name:
 
 ```sh
+export FLOWFRAME_LLM_PROVIDER=ollama
+export FLOWFRAME_LLM_MODEL="your-installed-model"
+```
+
+Ollama uses `http://localhost:11434/v1` by default and does not need an API key.
+For a deployed app, set `FLOWFRAME_LLM_PROVIDER=openai-compatible` and configure
+the hosted provider's OpenAI-compatible endpoint, model name, and server-side
+API key. For example, with OpenRouter:
+
+```sh
+export FLOWFRAME_LLM_PROVIDER=openai-compatible
+export FLOWFRAME_LLM_BASE_URL="https://openrouter.ai/api/v1"
+export FLOWFRAME_LLM_MODEL="provider/model"
+export FLOWFRAME_LLM_API_KEY="your-api-key"
+```
+
+Replace the model placeholder with a model ID available from your provider.
+Keep the API key on the server; never put it in browser code or commit it.
+
+Groq remains available for existing setups:
+
+```sh
+export FLOWFRAME_LLM_PROVIDER=groq
 export GROQ_API_KEY="your-api-key"
+```
+
+The provider defaults to Groq if `FLOWFRAME_LLM_PROVIDER` is unset. You can
+override the model with `FLOWFRAME_LLM_MODEL`. Then start the app:
+
+```sh
 flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>. Keep the API key in your environment; do not add
-it to source control.
+Open <http://127.0.0.1:5000>.
 
 Pasted transcripts need a timestamp at the start of each line:
 
