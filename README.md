@@ -27,11 +27,13 @@ transcript excerpt.
 
 - Responsive interface for desktop and mobile.
 - Plain-language overview followed by editable learning steps.
+- A visual, clickable learning path built locally from the generated steps.
 - Transcript parsing for timestamped text and WebVTT files.
 - Timestamp links that jump the embedded video to the relevant moment.
 - Clear loading, empty, and error states.
 - Transcript-grounding checks: timestamps must match transcript cues, and
   excerpts must appear in the matching cue.
+- The visual path uses the existing steps and does not make an extra AI request.
 
 ## Technology
 

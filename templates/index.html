@@ -164,6 +164,41 @@
             {% endif %}
           </section>
 
+          <section class="visual-panel panel" aria-labelledby="visual-map-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">VISUAL MAP</p>
+                <h3 id="visual-map-heading">See the learning path</h3>
+              </div>
+              <small class="edit-hint">Select a moment to jump to it</small>
+            </div>
+            {% if steps %}
+              <ol class="step-map" id="step-map" aria-label="Tutorial steps in video order">
+                {% for step in steps %}
+                  <li class="step-map-item">
+                    <button
+                      class="step-map-node"
+                      type="button"
+                      data-step-index="{{ loop.index0 }}"
+                      aria-label="Jump to step {{ loop.index }}: {{ step.title }} at {{ step.timestamp }}"
+                    >
+                      <span class="map-node-top">
+                        <span class="map-number">{{ "%02d"|format(loop.index) }}</span>
+                        <span class="map-timestamp">{{ step.timestamp }}</span>
+                      </span>
+                      <strong class="map-title">{{ step.title }}</strong>
+                    </button>
+                  </li>
+                {% endfor %}
+              </ol>
+            {% else %}
+              <div class="map-empty" id="map-empty">
+                <span aria-hidden="true">↗</span>
+                <p>Your visual learning path will appear here after steps are generated.</p>
+              </div>
+            {% endif %}
+          </section>
+
           <section class="steps-panel panel" aria-live="polite">
             <div class="panel-heading">
               <div>
