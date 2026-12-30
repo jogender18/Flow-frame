@@ -1,6 +1,6 @@
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from steps import (
     StepGenerationError,
@@ -17,6 +17,24 @@ class GenerateStepsTests(unittest.TestCase):
             TranscriptCue(12.0, 16.0, "Create a new project."),
             TranscriptCue(24.0, 29.0, "Open the main source file."),
         ]
+
+    def mock_api_response(self, urlopen):
+        generated = {
+            "summary": "Create a project, then open its source file.",
+            "steps": [
+                {
+                    "title": "Create the project",
+                    "explanation": "Start a new project.",
+                    "timestamp": "00:00:12.000",
+                    "excerpt": "Create a new project.",
+                }
+            ],
+        }
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"choices": [{"message": {"content": json.dumps(generated)}}]}
+        ).encode()
+        urlopen.return_value = response
 
     def test_parses_grounded_steps_in_video_order(self):
         response = json.dumps(
@@ -118,34 +136,10 @@ class GenerateStepsTests(unittest.TestCase):
         with self.assertRaisesRegex(StepGenerationError, "video order"):
             parse_generated_steps(reversed_steps, self.cues)
 
+    @patch.dict("steps.os.environ", {"FLOWFRAME_LLM_PROVIDER": "groq"}, clear=True)
     @patch("steps.urllib.request.urlopen")
-    def test_generation_sends_transcript_to_groq_and_parses_response(self, urlopen):
-        generated = {
-            "summary": "Create a project, then open its source file.",
-            "steps": [
-                {
-                    "title": "Create the project",
-                    "explanation": "Start a new project.",
-                    "timestamp": "00:00:12.000",
-                    "excerpt": "Create a new project.",
-                }
-            ]
-        }
-        response = {
-            "choices": [{"message": {"content": json.dumps(generated)}}]
-        }
-
-        class FakeResponse:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_args):
-                return False
-
-            def read(self):
-                return json.dumps(response).encode()
-
-        urlopen.return_value = FakeResponse()
+    def test_generation_uses_groq_defaults_and_parses_response(self, urlopen):
+        self.mock_api_response(urlopen)
         guide = generate_guide(self.cues, api_key="test-key")
 
         self.assertEqual(guide["summary"], "Create a project, then open its source file.")
@@ -160,6 +154,62 @@ class GenerateStepsTests(unittest.TestCase):
         self.assertEqual(payload["model"], "qwen/qwen3.8-27b")
         self.assertEqual(payload["response_format"]["type"], "json_object")
         self.assertIn("Create a new project.", payload["messages"][1]["content"])
+
+    @patch.dict(
+        "steps.os.environ",
+        {
+            "FLOWFRAME_LLM_PROVIDER": "ollama",
+            "FLOWFRAME_LLM_MODEL": "local-tutorial-model",
+        },
+        clear=True,
+    )
+    @patch("steps.urllib.request.urlopen")
+    def test_ollama_uses_local_endpoint_without_an_api_key(self, urlopen):
+        self.mock_api_response(urlopen)
+
+        guide = generate_guide(self.cues)
+
+        self.assertEqual(guide["steps"][0]["timestamp"], "00:00:12.000")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(
+            request.full_url,
+            "http://localhost:11434/v1/chat/completions",
+        )
+        self.assertIsNone(request.get_header("Authorization"))
+        self.assertEqual(
+            json.loads(request.data.decode())["model"],
+            "local-tutorial-model",
+        )
+
+    @patch.dict(
+        "steps.os.environ",
+        {
+            "FLOWFRAME_LLM_PROVIDER": "openai-compatible",
+            "FLOWFRAME_LLM_BASE_URL": "https://openrouter.ai/api/v1",
+            "FLOWFRAME_LLM_MODEL": "provider/model",
+            "FLOWFRAME_LLM_API_KEY": "hosted-test-key",
+        },
+        clear=True,
+    )
+    @patch("steps.urllib.request.urlopen")
+    def test_hosted_openai_compatible_provider_uses_environment_settings(self, urlopen):
+        self.mock_api_response(urlopen)
+
+        generate_guide(self.cues)
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(
+            request.full_url,
+            "https://openrouter.ai/api/v1/chat/completions",
+        )
+        self.assertEqual(
+            request.get_header("Authorization"),
+            "Bearer hosted-test-key",
+        )
+        self.assertEqual(
+            json.loads(request.data.decode())["model"],
+            "provider/model",
+        )
 
 
 if __name__ == "__main__":
