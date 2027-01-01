@@ -50,8 +50,8 @@ transcript excerpt.
 - TinyASR runs in the browser and downloads its pinned WebAssembly runtime and
   English/Russian/Ukrainian speech model from its upstream project on first
   use. The selected audio stays on the device; only the resulting transcript
-  is sent to Groq when the learner submits the guide. TinyASR cannot transcribe
-  audio directly from the YouTube link.
+  is sent to the configured guide-generation provider when the learner submits
+  the guide. TinyASR cannot transcribe audio directly from the YouTube link.
 - The transcript is sent to Groq for generation; the YouTube URL is not sent to
   the model.
 - Generation requires a Groq API key and is unavailable if the Groq service is
@@ -106,8 +106,8 @@ are served at a pinned revision from the
 [TelegramMessenger model collection](https://huggingface.co/TelegramMessenger/TinyASR)
 ([Apache-2.0 license](https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE)).
 The audio file is decoded and transcribed in the browser; only the resulting
-transcript is sent to Groq when the learner submits the guide. Generating the
-guide still requires the Groq API.
+transcript is sent to the configured guide-generation provider when the learner
+submits the guide.
 
 ## Tests
 
