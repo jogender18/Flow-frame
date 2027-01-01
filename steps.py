@@ -4,12 +4,16 @@ import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from typing import Any
+from urllib.parse import urlsplit
 
 from transcripts import TranscriptCue, format_timestamp, parse_timestamp
 
 
 MODEL = "qwen/qwen3.8-27b"
-GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
+OLLAMA_MODEL = "qwen2.5:7b"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+OLLAMA_BASE_URL = "http://localhost:11434/v1"
+SUPPORTED_PROVIDERS = {"groq", "ollama", "openai-compatible"}
 
 
 class StepGenerationError(RuntimeError):
@@ -24,6 +28,70 @@ def _transcript_for_prompt(cues: Sequence[TranscriptCue]) -> str:
 
 def _normalized_text(value: str) -> str:
     return " ".join(value.split()).casefold()
+
+
+def _generation_config(
+    api_key: str | None = None,
+) -> tuple[str, str, str, str | None]:
+    provider = os.environ.get("FLOWFRAME_LLM_PROVIDER", "ollama").strip().lower()
+    if provider not in SUPPORTED_PROVIDERS:
+        options = ", ".join(sorted(SUPPORTED_PROVIDERS))
+        raise StepGenerationError(
+            f"Unsupported FLOWFRAME_LLM_PROVIDER. Choose one of: {options}."
+        )
+
+    model = os.environ.get("FLOWFRAME_LLM_MODEL", "").strip()
+    if not model:
+        if provider == "ollama":
+            model = OLLAMA_MODEL
+        elif provider == "groq":
+            model = MODEL
+        else:
+            raise StepGenerationError(
+                "Set FLOWFRAME_LLM_MODEL to the model name configured with your provider."
+            )
+
+    base_url = os.environ.get("FLOWFRAME_LLM_BASE_URL", "").strip()
+    if not base_url:
+        if provider == "groq":
+            base_url = GROQ_BASE_URL
+        elif provider == "ollama":
+            base_url = OLLAMA_BASE_URL
+        else:
+            raise StepGenerationError(
+                "Set FLOWFRAME_LLM_BASE_URL to your provider's OpenAI-compatible API base URL."
+            )
+    try:
+        parsed_url = urlsplit(base_url)
+        valid_url = (
+            parsed_url.scheme in {"http", "https"}
+            and parsed_url.hostname is not None
+            and parsed_url.username is None
+            and parsed_url.password is None
+            and not parsed_url.query
+            and not parsed_url.fragment
+        )
+    except ValueError:
+        valid_url = False
+    if not valid_url:
+        raise StepGenerationError(
+            "FLOWFRAME_LLM_BASE_URL must be an HTTP or HTTPS base URL without credentials, query, or fragment."
+        )
+
+    configured_key = api_key or os.environ.get("FLOWFRAME_LLM_API_KEY")
+    if provider == "groq":
+        configured_key = configured_key or os.environ.get("GROQ_API_KEY")
+    if provider != "ollama" and not configured_key:
+        if provider == "groq":
+            raise StepGenerationError(
+                "Set GROQ_API_KEY or FLOWFRAME_LLM_API_KEY for Groq."
+            )
+        raise StepGenerationError(
+            "Set FLOWFRAME_LLM_API_KEY for the configured hosted provider."
+        )
+
+    endpoint = f"{base_url.rstrip('/')}/chat/completions"
+    return provider, model, endpoint, configured_key
 
 
 def parse_generated_steps(
@@ -122,11 +190,7 @@ def parse_generated_guide(
 def generate_guide(
     cues: Sequence[TranscriptCue], *, api_key: str | None = None
 ) -> dict[str, Any]:
-    api_key = api_key or os.environ.get("GROQ_API_KEY")
-    if not api_key:
-        raise StepGenerationError(
-            "Groq is not configured. Set the GROQ_API_KEY environment variable."
-        )
+    provider, model, endpoint, api_key = _generation_config(api_key)
 
     prompt = (
         "Explain this software tutorial transcript for a beginner, using only "
@@ -143,7 +207,7 @@ def generate_guide(
     )
     body = json.dumps(
         {
-            "model": MODEL,
+            "model": model,
             "messages": [
                 {
                     "role": "system",
@@ -158,39 +222,40 @@ def generate_guide(
             "temperature": 0.2,
         }
     ).encode("utf-8")
-    request = urllib.request.Request(
-        GROQ_ENDPOINT,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-        method="POST",
-    )
+    headers = {"Content-Type": "application/json"}
+    if api_key and provider != "ollama":
+        headers["Authorization"] = f"Bearer {api_key}"
+    request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
 
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(
+            request, timeout=300 if provider == "ollama" else 60
+        ) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         try:
-            detail = json.loads(error.read().decode("utf-8")).get("error", {}).get(
-                "message", ""
-            )
-        except (json.JSONDecodeError, UnicodeDecodeError):
+            error_payload = json.loads(error.read().decode("utf-8"))
+            detail = error_payload.get("error", "")
+            if isinstance(detail, dict):
+                detail = detail.get("message", "")
+            if not isinstance(detail, str):
+                detail = ""
+        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
             detail = ""
-        message = f"Groq request failed ({error.code})."
+        message = f"{provider.title()} request failed ({error.code})."
         if detail:
             message = f"{message} {detail}"
         raise StepGenerationError(message) from error
     except (urllib.error.URLError, TimeoutError) as error:
         raise StepGenerationError(
-            "Could not reach the Groq API or the request timed out. Try again."
+            f"Could not reach the {provider} endpoint or the request timed out. "
+            "Check the provider configuration and try again."
         ) from error
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, IndexError, TypeError) as error:
-        raise StepGenerationError("Groq returned an unreadable response.") from error
+        raise StepGenerationError(f"{provider.title()} returned an unreadable response.") from error
 
     try:
         response_text = result["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as error:
-        raise StepGenerationError("Groq returned no generated steps.") from error
+        raise StepGenerationError(f"{provider.title()} returned no generated steps.") from error
     return parse_generated_guide(response_text, cues)

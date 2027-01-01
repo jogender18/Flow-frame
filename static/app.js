@@ -2,8 +2,8 @@ const form = document.querySelector("#generate-form");
 const generateButton = document.querySelector("#generate-button");
 const loadingMessage = document.querySelector("#loading-message");
 const transcriptFile = document.querySelector("#transcript_file");
-const audioFile = document.querySelector("#audio_file");
-const audioFileName = document.querySelector("#audio-file-name");
+const mediaFile = document.querySelector("#media_file");
+const mediaFileName = document.querySelector("#media-file-name");
 const audioLanguage = document.querySelector("#audio-language");
 const transcribeButton = document.querySelector("#transcribe-button");
 const transcriptionStatus = document.querySelector("#transcription-status");
@@ -23,33 +23,35 @@ transcriptFile?.addEventListener("change", () => {
   }
 });
 
-audioFile?.addEventListener("change", () => {
-  const file = audioFile.files?.[0];
-  audioFileName.textContent = file?.name || "Choose an audio file";
+mediaFile?.addEventListener("change", () => {
+  const file = mediaFile.files?.[0];
+  mediaFileName.textContent = file?.name || "Choose an audio or video file";
   transcribeButton.disabled = !file;
   transcriptionStatus.hidden = true;
   transcriptionStatus.textContent = "";
 });
 
 transcribeButton?.addEventListener("click", async () => {
-  const file = audioFile.files?.[0];
+  const file = mediaFile.files?.[0];
   if (!file || transcribeButton.disabled) return;
-  if (
+  const isVideo =
     file.type.startsWith("video/") ||
     (!file.type.startsWith("audio/") &&
-      !/\.(aac|flac|m4a|mp3|ogg|opus|wav)$/i.test(file.name))
-  ) {
-    showTranscriptionError("Choose an audio file, not a video file.");
+      /\.(avi|mkv|mov|mp4|mpeg|mpg|webm)$/i.test(file.name));
+  const isAudio = file.type.startsWith("audio/") ||
+    /\.(aac|flac|m4a|mp3|ogg|opus|wav)$/i.test(file.name);
+  if (!isVideo && !isAudio) {
+    showTranscriptionError("Choose a supported audio or video file.");
     return;
   }
   if (file.size > 100 * 1024 * 1024) {
-    showTranscriptionError("Choose an audio file smaller than 100 MB.");
+    showTranscriptionError("Choose a file smaller than 100 MB.");
     return;
   }
 
   transcribeButton.disabled = true;
   generateButton.disabled = true;
-  audioFile.disabled = true;
+  mediaFile.disabled = true;
   audioLanguage.disabled = true;
   transcriptionStatus.hidden = false;
   transcriptionStatus.classList.remove("transcription-error");
@@ -60,10 +62,16 @@ transcribeButton?.addEventListener("click", async () => {
     if (!AudioContextClass || !window.OfflineAudioContext) {
       throw new Error("This browser does not support local audio decoding.");
     }
+    const sourceAudio = isVideo
+      ? await captureVideoAudio(file, AudioContextClass, (ratio) => {
+          transcriptionStatus.textContent =
+            `Extracting audio locally… ${Math.round(ratio * 100)}%`;
+        })
+      : await file.arrayBuffer();
     const context = new AudioContextClass();
     let decoded;
     try {
-      decoded = await context.decodeAudioData(await file.arrayBuffer());
+      decoded = await context.decodeAudioData(sourceAudio);
     } finally {
       await context.close();
     }
@@ -106,7 +114,7 @@ transcribeButton?.addEventListener("click", async () => {
         transcriptionWorker = null;
         transcribeButton.disabled = false;
         generateButton.disabled = false;
-        audioFile.disabled = false;
+        mediaFile.disabled = false;
         audioLanguage.disabled = false;
       } else if (message.type === "error") {
         transcriptionWorker?.terminate();
@@ -136,8 +144,100 @@ function showTranscriptionError(message) {
   transcriptionStatus.classList.add("transcription-error");
   transcribeButton.disabled = false;
   generateButton.disabled = false;
-  audioFile.disabled = false;
+  mediaFile.disabled = false;
   audioLanguage.disabled = false;
+}
+
+async function captureVideoAudio(file, AudioContextClass, onProgress) {
+  if (!window.MediaRecorder || !AudioContextClass.prototype.createMediaElementSource) {
+    throw new Error("This browser cannot locally extract audio from video files. Try a supported audio file.");
+  }
+
+  const videoUrl = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.preload = "metadata";
+  video.playsInline = true;
+  video.className = "visually-hidden";
+  document.body.append(video);
+
+  let context;
+  let recorder;
+  try {
+    const metadataReady = new Promise((resolve, reject) => {
+      video.addEventListener("loadedmetadata", resolve, { once: true });
+      video.addEventListener(
+        "error",
+        () => reject(new Error("Your browser cannot play this video file.")),
+        { once: true },
+      );
+    });
+    video.src = videoUrl;
+    video.load();
+    await metadataReady;
+
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error("Could not read the video duration.");
+    }
+    if (video.duration > 30 * 60) {
+      throw new Error("For this MVP, video files must be 30 minutes or shorter.");
+    }
+
+    context = new AudioContextClass();
+    await context.resume();
+    const source = context.createMediaElementSource(video);
+    const destination = context.createMediaStreamDestination();
+    source.connect(destination);
+
+    const mimeType = ["audio/webm;codecs=opus", "audio/mp4"].find(
+      (type) => MediaRecorder.isTypeSupported?.(type),
+    );
+    recorder = mimeType
+      ? new MediaRecorder(destination.stream, { mimeType })
+      : new MediaRecorder(destination.stream);
+    const chunks = [];
+
+    const recordedAudio = new Promise((resolve, reject) => {
+      recorder.addEventListener("dataavailable", (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      });
+      recorder.addEventListener(
+        "error",
+        () => reject(new Error("Could not capture audio from this video.")),
+        { once: true },
+      );
+      recorder.addEventListener(
+        "stop",
+        () => resolve(new Blob(chunks, { type: recorder.mimeType })),
+        { once: true },
+      );
+      video.addEventListener(
+        "timeupdate",
+        () => {
+          const ratio = video.currentTime / video.duration;
+          if (Number.isFinite(ratio)) onProgress(Math.min(1, ratio));
+        },
+      );
+      video.addEventListener(
+        "ended",
+        () => {
+          if (recorder.state !== "inactive") recorder.stop();
+        },
+        { once: true },
+      );
+    });
+
+    recorder.start(1000);
+    await video.play();
+    return await (await recordedAudio).arrayBuffer();
+  } finally {
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    video.remove();
+    if (context && context.state !== "closed") await context.close();
+    URL.revokeObjectURL(videoUrl);
+  }
 }
 
 document.querySelectorAll(".timestamp-button").forEach((button) => {

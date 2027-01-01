@@ -29,10 +29,11 @@ class FlowFrameRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"does not scrape YouTube captions", response.data)
         self.assertIn(b"Your steps will appear here", response.data)
-        self.assertIn(b"transcribe an audio file on this device", response.data)
-        self.assertIn(b"selected audio is not uploaded", response.data)
-        self.assertIn(b'id="audio_file"', response.data)
-        self.assertNotIn(b'name="audio_file"', response.data)
+        self.assertIn(b"transcribe audio from a file on this device", response.data)
+        self.assertIn(b"Audio and video files you select are not uploaded", response.data)
+        self.assertIn(b'id="media_file"', response.data)
+        self.assertIn(b"video/*", response.data)
+        self.assertNotIn(b'name="media_file"', response.data)
 
     @patch("app.generate_guide")
     def test_displays_simple_explanation_before_timestamped_steps(self, generate_guide):

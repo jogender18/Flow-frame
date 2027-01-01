@@ -37,7 +37,8 @@ transcript excerpt.
 ## Technology
 
 - **App:** Python 3.10+, Flask, Jinja templates, vanilla JavaScript and CSS.
-- **Generation:** Qwen 3.8 27B open-weight model, served by Groq.
+- **Generation:** Local Ollama by default, with hosted OpenAI-compatible
+  providers available through environment configuration.
 - **Tests:** Python `unittest`.
 
 ## Privacy and current limitations
@@ -45,17 +46,20 @@ transcript excerpt.
 - The video is embedded from YouTube; FlowFrame does not download videos or
   scrape captions.
 - Caption retrieval is not implemented. Learners must provide timestamped
-  transcript text, upload a `.vtt` file, or choose an audio file for local
-  transcription.
+  transcript text, upload a `.vtt` file, or choose an audio/video file for
+  local transcription.
 - TinyASR runs in the browser and downloads its pinned WebAssembly runtime and
   English/Russian/Ukrainian speech model from its upstream project on first
-  use. The selected audio stays on the device; only the resulting transcript
-  is sent to the configured guide-generation provider when the learner submits
-  the guide. TinyASR cannot transcribe audio directly from the YouTube link.
-- The transcript is sent to Groq for generation; the YouTube URL is not sent to
-  the model.
-- Generation requires a Groq API key and is unavailable if the Groq service is
-  unavailable. There is no local-model fallback yet.
+  use. Audio/video files the learner selects stay on the device; for video
+  files, the browser captures the audio locally as the video plays. Only the
+  resulting transcript is sent to the configured guide-generation provider
+  when the learner submits the guide. TinyASR cannot transcribe directly from
+  the YouTube link.
+- The transcript is sent to the configured model provider; the YouTube URL is
+  not sent to the model. By default, Ollama runs inference locally on the same
+  machine as FlowFrame, so transcripts are not sent to a hosted model provider.
+- Ollama must be running and have the selected model available. There is no
+  automatic fallback to a hosted provider.
 - Accounts, quizzes, payments, and broad support for every video type are
   outside the MVP.
 
@@ -79,15 +83,24 @@ source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 ```
 
-Set your Groq API key and start the app:
+Pull the local Ollama model once, then start FlowFrame. Ollama uses
+`http://localhost:11434/v1` by default and needs no API key:
 
 ```sh
-export GROQ_API_KEY="your-api-key"
+ollama pull qwen2.5:7b
+export FLOWFRAME_LLM_PROVIDER=ollama
+export FLOWFRAME_LLM_MODEL="qwen2.5:7b"
 flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>. Keep the API key in your environment; do not add
-it to source control.
+Open <http://127.0.0.1:5000>. Ollama must be running on the same machine as
+FlowFrame.
+
+To use Groq instead, set `FLOWFRAME_LLM_PROVIDER=groq` and `GROQ_API_KEY`.
+Other hosted OpenAI-compatible providers require `FLOWFRAME_LLM_PROVIDER`,
+`FLOWFRAME_LLM_BASE_URL`, `FLOWFRAME_LLM_MODEL`, and `FLOWFRAME_LLM_API_KEY`.
+Keep hosted API keys in the server environment; do not add them to source
+control.
 
 Pasted transcripts need a timestamp at the start of each line:
 
@@ -96,12 +109,14 @@ Pasted transcripts need a timestamp at the start of each line:
 [00:00:24] Open the main source file.
 ```
 
-The optional TinyASR path accepts browser-decodable audio up to 100 MB and 30
-minutes. The user selects the audio language. It runs locally in a modern
-browser; it downloads roughly 32 MB of speech-model data plus the runtime from
-the upstream project. Audio starts at timestamp zero, so use audio that matches
-the linked video and starts at the same point. The wasm runtime and model files
-are served at a pinned revision from the
+The optional TinyASR path accepts browser-playable audio or video files up to
+100 MB and 30 minutes. The user selects the audio language. For video input,
+the browser plays the selected local file and captures its audio locally; the
+video and audio are not uploaded. Transcription runs in a modern browser and
+downloads roughly 32 MB of speech-model data plus the runtime from the upstream
+project. Audio timestamps start at zero, so use media that matches the linked
+video and starts at the same point. The wasm runtime and model files are served
+at a pinned revision from the
 [TinyASR WebAssembly project](https://github.com/dkaraush/tinyasr) and its
 [TelegramMessenger model collection](https://huggingface.co/TelegramMessenger/TinyASR)
 ([Apache-2.0 license](https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE)).
