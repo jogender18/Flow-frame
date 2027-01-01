@@ -90,12 +90,35 @@
               rows="5"
               placeholder="[00:00:12] Open the terminal and create a new project..."
             >{{ transcript_text }}</textarea>
+            <div class="local-transcription">
+              <div class="transcription-heading">
+                <label for="audio_file">Or transcribe an audio file on this device</label>
+                <span>Powered by Telegram TinyASR</span>
+              </div>
+              <div class="transcription-controls">
+                <label class="upload-control audio-upload" for="audio_file">
+                  <span class="upload-icon" aria-hidden="true">♫</span>
+                  <span><strong id="audio-file-name">Choose an audio file</strong><small>Audio stays on this device · up to 100 MB / 30 minutes</small></span>
+                  <input id="audio_file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.webm">
+                </label>
+                <label class="visually-hidden" for="audio-language">Audio language</label>
+                <select id="audio-language" aria-label="Audio language">
+                  <option value="en">English</option>
+                  <option value="ru">Russian</option>
+                  <option value="uk">Ukrainian</option>
+                </select>
+                <button class="transcribe-button" id="transcribe-button" type="button" data-worker-url="{{ url_for('static', filename='tinyasr-worker.js') }}" disabled>Transcribe locally</button>
+              </div>
+              <p class="transcription-hint">Choose audio that matches the linked video and starts at its beginning so timestamps line up.</p>
+              <p class="transcription-status" id="transcription-status" role="status" aria-live="polite" hidden></p>
+              <p class="privacy-note">TinyASR runs in your browser. The selected audio is not uploaded; after you click “Explain this tutorial,” the transcript is sent to FlowFrame’s configured guide-generation provider. This does not extract audio from YouTube.</p>
+            </div>
             <label class="upload-control" for="transcript_file">
               <span class="upload-icon" aria-hidden="true">↑</span>
               <span><strong>Choose a .vtt file</strong><small>WebVTT captions, up to 2 MB</small></span>
               <input id="transcript_file" name="transcript_file" type="file" accept=".vtt,text/vtt">
             </label>
-            <p class="privacy-note">Your transcript is sent to Groq to create the guide. FlowFrame does not fetch YouTube captions or download videos.</p>
+            <p class="privacy-note">FlowFrame does not fetch YouTube captions or download videos.</p>
             <button class="primary-button" type="submit" id="generate-button">
               <span>Explain this tutorial</span>
               <span aria-hidden="true">↗</span>
@@ -202,6 +225,7 @@
         </div>
       </section>
     </main>
+    <script src="{{ url_for('static', filename='tinyasr-transcript.js') }}" defer></script>
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   </body>
 </html>

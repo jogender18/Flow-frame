@@ -127,6 +127,21 @@ input::placeholder, textarea::placeholder { color: #a0acbc; }
 .upload-control strong, .upload-control small { display: block; }
 .upload-control strong { font-size: 11px; }
 .upload-control small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.local-transcription { margin-top: 17px; padding: 14px; border: 1px solid #e2eaf3; border-radius: 12px; background: #f9fbfe; }
+.transcription-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.transcription-heading label { color: #40516a; font-size: 11px; font-weight: 750; }
+.transcription-heading span { color: var(--teal); font-size: 9px; font-weight: 750; }
+.transcription-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.audio-upload { min-width: 0; margin-top: 0; padding: 8px; background: white; }
+.audio-upload > span:nth-child(2) { min-width: 0; }
+.audio-upload strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transcription-controls select { min-height: 42px; max-width: 130px; padding: 0 9px; border: 1px solid #dce4ee; border-radius: 9px; background: white; color: var(--ink); font-size: 10px; }
+.transcribe-button { min-height: 42px; padding: 0 12px; border: 0; border-radius: 9px; background: #eaf1ff; color: var(--blue); font-size: 10px; font-weight: 750; }
+.transcribe-button:hover:not(:disabled) { background: #dfeaff; }
+.transcribe-button:disabled { cursor: not-allowed; opacity: 0.55; }
+.transcription-hint { margin: 8px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.transcription-status { margin: 10px 0 0; color: var(--blue); font-size: 10px; line-height: 1.5; }
+.transcription-status.transcription-error { color: #a33c36; }
 .privacy-note { margin: 12px 0 15px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .primary-button { display: flex; min-height: 46px; width: 100%; align-items: center; justify-content: space-between; padding: 0 16px; border: 0; border-radius: 11px; background: linear-gradient(110deg, #3477f5, #137eaa); box-shadow: 0 7px 14px #316ee826; color: white; font-size: 12px; font-weight: 750; transition: filter 0.15s; }
 .primary-button:hover { filter: brightness(0.96); }
@@ -222,5 +237,9 @@ input::placeholder, textarea::placeholder { color: #a0acbc; }
   .results-grid { grid-template-columns: 1fr; }
   .steps-panel { grid-column: auto; }
   .steps-list { grid-template-columns: 1fr; }
+  .local-transcription { padding: 11px; }
+  .transcription-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .audio-upload { grid-column: 1 / -1; }
+  .transcribe-button { justify-self: end; }
   .results-section { padding-bottom: 55px; }
 }

@@ -29,6 +29,7 @@ transcript excerpt.
 - Plain-language overview followed by editable learning steps.
 - Transcript parsing for timestamped text and WebVTT files.
 - Timestamp links that jump the embedded video to the relevant moment.
+- Optional client-side TinyASR transcription from a user-selected audio file.
 - Clear loading, empty, and error states.
 - Transcript-grounding checks: timestamps must match transcript cues, and
   excerpts must appear in the matching cue.
@@ -44,7 +45,13 @@ transcript excerpt.
 - The video is embedded from YouTube; FlowFrame does not download videos or
   scrape captions.
 - Caption retrieval is not implemented. Learners must provide timestamped
-  transcript text or a `.vtt` file.
+  transcript text, upload a `.vtt` file, or choose an audio file for local
+  transcription.
+- TinyASR runs in the browser and downloads its pinned WebAssembly runtime and
+  English/Russian/Ukrainian speech model from its upstream project on first
+  use. The selected audio stays on the device; only the resulting transcript
+  is sent to the configured guide-generation provider when the learner submits
+  the guide. TinyASR cannot transcribe audio directly from the YouTube link.
 - The transcript is sent to Groq for generation; the YouTube URL is not sent to
   the model.
 - Generation requires a Groq API key and is unavailable if the Groq service is
@@ -89,10 +96,24 @@ Pasted transcripts need a timestamp at the start of each line:
 [00:00:24] Open the main source file.
 ```
 
+The optional TinyASR path accepts browser-decodable audio up to 100 MB and 30
+minutes. The user selects the audio language. It runs locally in a modern
+browser; it downloads roughly 32 MB of speech-model data plus the runtime from
+the upstream project. Audio starts at timestamp zero, so use audio that matches
+the linked video and starts at the same point. The wasm runtime and model files
+are served at a pinned revision from the
+[TinyASR WebAssembly project](https://github.com/dkaraush/tinyasr) and its
+[TelegramMessenger model collection](https://huggingface.co/TelegramMessenger/TinyASR)
+([Apache-2.0 license](https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE)).
+The audio file is decoded and transcribed in the browser; only the resulting
+transcript is sent to the configured guide-generation provider when the learner
+submits the guide.
+
 ## Tests
 
 Run the parser, generation, and route tests from the project root:
 
 ```sh
 python -m unittest discover -s tests
+node --test tests/test_tinyasr_transcript.js
 ```
