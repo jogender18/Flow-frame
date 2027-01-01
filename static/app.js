@@ -2,6 +2,12 @@ const form = document.querySelector("#generate-form");
 const generateButton = document.querySelector("#generate-button");
 const loadingMessage = document.querySelector("#loading-message");
 const transcriptFile = document.querySelector("#transcript_file");
+const audioFile = document.querySelector("#audio_file");
+const audioFileName = document.querySelector("#audio-file-name");
+const audioLanguage = document.querySelector("#audio-language");
+const transcribeButton = document.querySelector("#transcribe-button");
+const transcriptionStatus = document.querySelector("#transcription-status");
+let transcriptionWorker;
 
 form?.addEventListener("submit", () => {
   generateButton.disabled = true;
@@ -16,6 +22,123 @@ transcriptFile?.addEventListener("change", () => {
     transcriptFile.closest(".upload-control").querySelector("strong").textContent = file.name;
   }
 });
+
+audioFile?.addEventListener("change", () => {
+  const file = audioFile.files?.[0];
+  audioFileName.textContent = file?.name || "Choose an audio file";
+  transcribeButton.disabled = !file;
+  transcriptionStatus.hidden = true;
+  transcriptionStatus.textContent = "";
+});
+
+transcribeButton?.addEventListener("click", async () => {
+  const file = audioFile.files?.[0];
+  if (!file || transcribeButton.disabled) return;
+  if (
+    file.type.startsWith("video/") ||
+    (!file.type.startsWith("audio/") &&
+      !/\.(aac|flac|m4a|mp3|ogg|opus|wav)$/i.test(file.name))
+  ) {
+    showTranscriptionError("Choose an audio file, not a video file.");
+    return;
+  }
+  if (file.size > 100 * 1024 * 1024) {
+    showTranscriptionError("Choose an audio file smaller than 100 MB.");
+    return;
+  }
+
+  transcribeButton.disabled = true;
+  generateButton.disabled = true;
+  audioFile.disabled = true;
+  audioLanguage.disabled = true;
+  transcriptionStatus.hidden = false;
+  transcriptionStatus.classList.remove("transcription-error");
+  transcriptionStatus.textContent = "Preparing audio in your browser…";
+
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass || !window.OfflineAudioContext) {
+      throw new Error("This browser does not support local audio decoding.");
+    }
+    const context = new AudioContextClass();
+    let decoded;
+    try {
+      decoded = await context.decodeAudioData(await file.arrayBuffer());
+    } finally {
+      await context.close();
+    }
+    if (decoded.duration > 30 * 60) {
+      throw new Error("For this MVP, audio must be 30 minutes or shorter.");
+    }
+
+    const offline = new OfflineAudioContext(
+      1,
+      Math.ceil(decoded.duration * 16000),
+      16000,
+    );
+    const source = offline.createBufferSource();
+    source.buffer = decoded;
+    source.connect(offline.destination);
+    source.start();
+    const audio = (await offline.startRendering()).getChannelData(0).slice();
+    decoded = null;
+
+    transcriptionWorker?.terminate();
+    transcriptionWorker = new Worker(transcribeButton.dataset.workerUrl);
+    transcriptionWorker.onmessage = (event) => {
+      const message = event.data;
+      if (message.type === "status") {
+        transcriptionStatus.textContent = message.text;
+      } else if (message.type === "progress") {
+        transcriptionStatus.textContent =
+          `Transcribing locally… ${Math.round(message.ratio * 100)}%`;
+      } else if (message.type === "done") {
+        try {
+          document.querySelector("#transcript_text").value =
+            window.TinyASRTranscript.wordsToTimestampedTranscript(message.words);
+          if (transcriptFile) transcriptFile.value = "";
+          transcriptionStatus.textContent =
+            "Transcript ready. Review or edit it, then explain the tutorial.";
+        } catch (error) {
+          showTranscriptionError(error.message);
+        }
+        transcriptionWorker.terminate();
+        transcriptionWorker = null;
+        transcribeButton.disabled = false;
+        generateButton.disabled = false;
+        audioFile.disabled = false;
+        audioLanguage.disabled = false;
+      } else if (message.type === "error") {
+        transcriptionWorker?.terminate();
+        transcriptionWorker = null;
+        showTranscriptionError(message.text);
+      }
+    };
+    transcriptionWorker.onerror = () => {
+      transcriptionWorker?.terminate();
+      transcriptionWorker = null;
+      showTranscriptionError(
+        "TinyASR could not start. Check your connection and try again.",
+      );
+    };
+    transcriptionWorker.postMessage(
+      { type: "transcribe", audio, language: audioLanguage.value },
+      [audio.buffer],
+    );
+  } catch (error) {
+    showTranscriptionError(error.message || "Could not prepare this audio file.");
+  }
+});
+
+function showTranscriptionError(message) {
+  transcriptionStatus.textContent = message;
+  transcriptionStatus.hidden = false;
+  transcriptionStatus.classList.add("transcription-error");
+  transcribeButton.disabled = false;
+  generateButton.disabled = false;
+  audioFile.disabled = false;
+  audioLanguage.disabled = false;
+}
 
 document.querySelectorAll(".timestamp-button").forEach((button) => {
   button.addEventListener("click", () => {
