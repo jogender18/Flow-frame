@@ -10,6 +10,7 @@ from transcripts import TranscriptCue, format_timestamp, parse_timestamp
 
 
 MODEL = "qwen/qwen3.8-27b"
+OLLAMA_MODEL = "qwen2.5:7b"
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 OLLAMA_BASE_URL = "http://localhost:11434/v1"
 SUPPORTED_PROVIDERS = {"groq", "ollama", "openai-compatible"}
@@ -32,7 +33,7 @@ def _normalized_text(value: str) -> str:
 def _generation_config(
     api_key: str | None = None,
 ) -> tuple[str, str, str, str | None]:
-    provider = os.environ.get("FLOWFRAME_LLM_PROVIDER", "groq").strip().lower()
+    provider = os.environ.get("FLOWFRAME_LLM_PROVIDER", "ollama").strip().lower()
     if provider not in SUPPORTED_PROVIDERS:
         options = ", ".join(sorted(SUPPORTED_PROVIDERS))
         raise StepGenerationError(
@@ -40,8 +41,11 @@ def _generation_config(
         )
 
     model = os.environ.get("FLOWFRAME_LLM_MODEL", "").strip()
-    if not model and provider == "groq":
-        model = MODEL
+    if not model:
+        if provider == "groq":
+            model = MODEL
+        elif provider == "ollama":
+            model = OLLAMA_MODEL
     if not model:
         raise StepGenerationError(
             "Set FLOWFRAME_LLM_MODEL to the model name configured with your provider."
@@ -224,7 +228,9 @@ def generate_guide(
     request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
 
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(
+            request, timeout=300 if provider == "ollama" else 60
+        ) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         try:

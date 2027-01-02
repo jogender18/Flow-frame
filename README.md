@@ -36,8 +36,8 @@ transcript excerpt.
 ## Technology
 
 - **App:** Python 3.10+, Flask, Jinja templates, vanilla JavaScript and CSS.
-- **Generation:** Configurable OpenAI-compatible chat API, including local Ollama
-  or a hosted provider.
+- **Generation:** Local Ollama by default, with hosted OpenAI-compatible
+  providers available through environment configuration.
 - **Tests:** Python `unittest`.
 
 ## Privacy and current limitations
@@ -49,8 +49,8 @@ transcript excerpt.
 - The transcript is sent to the configured model provider; the YouTube URL is
   not sent to the model. With Ollama, inference runs on the machine hosting
   FlowFrame. With a hosted provider, review that provider's data-retention terms.
-- Groq remains the default for backward compatibility. There is no automatic
-  provider failover; select another backend through environment variables.
+- Ollama must be running and have the selected model available. There is no
+  automatic fallback to a hosted provider.
 - Accounts, quizzes, payments, and broad support for every video type are
   outside the MVP.
 
@@ -74,17 +74,28 @@ source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 ```
 
-Choose a generation provider, then start the app.
-
-For local development with Ollama, install Ollama, pull a model, and set its
-exact name:
+Pull the local Ollama model once, then start FlowFrame. Ollama uses
+`http://localhost:11434/v1` by default and needs no API key:
 
 ```sh
+ollama pull qwen2.5:7b
 export FLOWFRAME_LLM_PROVIDER=ollama
-export FLOWFRAME_LLM_MODEL="your-installed-model"
+export FLOWFRAME_LLM_MODEL="qwen2.5:7b"
+flask --app app run --debug
 ```
 
-Ollama uses `http://localhost:11434/v1` by default and does not need an API key.
+Open <http://127.0.0.1:5000>. Ollama must be running on the same machine as
+FlowFrame.
+
+On Windows PowerShell, set the provider variables for the current terminal
+before starting Flask:
+
+```powershell
+$env:FLOWFRAME_LLM_PROVIDER = "ollama"
+$env:FLOWFRAME_LLM_MODEL = "qwen2.5:7b"
+flask --app app run --debug
+```
+
 For a deployed app, set `FLOWFRAME_LLM_PROVIDER=openai-compatible` and configure
 the hosted provider's OpenAI-compatible endpoint, model name, and server-side
 API key. For example, with OpenRouter:
@@ -99,21 +110,22 @@ export FLOWFRAME_LLM_API_KEY="your-api-key"
 Replace the model placeholder with a model ID available from your provider.
 Keep the API key on the server; never put it in browser code or commit it.
 
-Groq remains available for existing setups:
+Groq remains available if explicitly selected:
 
 ```sh
 export FLOWFRAME_LLM_PROVIDER=groq
 export GROQ_API_KEY="your-api-key"
 ```
 
-The provider defaults to Groq if `FLOWFRAME_LLM_PROVIDER` is unset. You can
-override the model with `FLOWFRAME_LLM_MODEL`. Then start the app:
+The provider defaults to local Ollama if `FLOWFRAME_LLM_PROVIDER` is unset.
+You can override the model with `FLOWFRAME_LLM_MODEL`.
 
-```sh
-flask --app app run --debug
-```
-
-Open <http://127.0.0.1:5000>.
+If Ollama reports that `llama-server.exe` is missing on Windows, repair or
+reinstall Ollama using the
+[official Windows installer](https://ollama.com/download/windows). Do not
+delete `%USERPROFILE%\.ollama`, which normally contains downloaded models.
+Verify Ollama first with `ollama run qwen2.5:7b`. A YouTube link alone cannot
+be transcribed; FlowFrame does not retrieve or extract YouTube audio.
 
 Pasted transcripts need a timestamp at the start of each line:
 

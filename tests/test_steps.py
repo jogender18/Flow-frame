@@ -136,24 +136,43 @@ class GenerateStepsTests(unittest.TestCase):
         with self.assertRaisesRegex(StepGenerationError, "video order"):
             parse_generated_steps(reversed_steps, self.cues)
 
-    @patch.dict("steps.os.environ", {"FLOWFRAME_LLM_PROVIDER": "groq"}, clear=True)
+    @patch.dict("steps.os.environ", {}, clear=True)
     @patch("steps.urllib.request.urlopen")
-    def test_generation_uses_groq_defaults_and_parses_response(self, urlopen):
+    def test_generation_defaults_to_local_ollama_and_parses_response(self, urlopen):
         self.mock_api_response(urlopen)
-        guide = generate_guide(self.cues, api_key="test-key")
+        guide = generate_guide(self.cues)
 
         self.assertEqual(guide["summary"], "Create a project, then open its source file.")
         self.assertEqual(guide["steps"][0]["timestamp"], "00:00:12.000")
+        request = urlopen.call_args.args[0]
+        self.assertIsNone(request.get_header("Authorization"))
+        self.assertEqual(
+            request.full_url,
+            "http://localhost:11434/v1/chat/completions",
+        )
+        payload = json.loads(request.data.decode())
+        self.assertEqual(payload["model"], "qwen2.5:7b")
+        self.assertEqual(payload["response_format"]["type"], "json_object")
+        self.assertIn("Create a new project.", payload["messages"][1]["content"])
+        self.assertEqual(urlopen.call_args.kwargs["timeout"], 300)
+
+    @patch.dict(
+        "steps.os.environ",
+        {"FLOWFRAME_LLM_PROVIDER": "groq"},
+        clear=True,
+    )
+    @patch("steps.urllib.request.urlopen")
+    def test_groq_can_still_be_selected_explicitly(self, urlopen):
+        self.mock_api_response(urlopen)
+
+        generate_guide(self.cues, api_key="test-key")
+
         request = urlopen.call_args.args[0]
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(
             request.full_url,
             "https://api.groq.com/openai/v1/chat/completions",
         )
-        payload = json.loads(request.data.decode())
-        self.assertEqual(payload["model"], "qwen/qwen3.8-27b")
-        self.assertEqual(payload["response_format"]["type"], "json_object")
-        self.assertIn("Create a new project.", payload["messages"][1]["content"])
 
     @patch.dict(
         "steps.os.environ",
