@@ -29,7 +29,8 @@ transcript excerpt.
 - Plain-language overview followed by editable learning steps.
 - Transcript parsing for timestamped text and WebVTT files.
 - Timestamp links that jump the embedded video to the relevant moment.
-- Optional client-side TinyASR transcription from a user-selected audio file.
+- Optional client-side TinyASR transcription from a user-selected audio or
+  video file.
 - Clear loading, empty, and error states.
 - Transcript-grounding checks: timestamps must match transcript cues, and
   excerpts must appear in the matching cue.
@@ -68,7 +69,7 @@ transcript excerpt.
 Clone the MVP branch:
 
 ```sh
-git clone --branch flowframe/mvp https://github.com/jogender18/Flow-frame.git
+git clone --branch feat/tinyasr-video-file-audio https://github.com/jogender18/Flow-frame.git
 cd Flow-frame
 ```
 
@@ -96,6 +97,35 @@ flask --app app run --debug
 Open <http://127.0.0.1:5000>. Ollama must be running on the same machine as
 FlowFrame.
 
+On Windows PowerShell, set the provider variables for the current terminal
+before starting Flask:
+
+```powershell
+$env:FLOWFRAME_LLM_PROVIDER = "ollama"
+$env:FLOWFRAME_LLM_MODEL = "qwen2.5:7b"
+flask --app app run --debug
+```
+
+### Troubleshooting Ollama on Windows
+
+If `ollama run qwen2.5:7b` returns an error that `llama-server.exe` is missing,
+Ollama's inference runner is missing from its installation. This is an Ollama
+installation problem, not a FlowFrame or Qwen Code problem. Quit Ollama from
+the system tray, then run the current official
+[Ollama for Windows installer](https://ollama.com/download/windows) to repair
+or update it. If the runner is still missing, uninstall Ollama from Windows
+Installed apps and install it again. Do not delete `%USERPROFILE%\.ollama`,
+which normally contains downloaded models.
+
+Reopen Ollama and verify inference works before starting FlowFrame:
+
+```powershell
+ollama run qwen2.5:7b "Say hello in one short sentence."
+```
+
+The `cmake` command mentioned in some missing-runner errors is for building
+Ollama from source; it is not required for a normal Windows installation.
+
 To use Groq instead, set `FLOWFRAME_LLM_PROVIDER=groq` and `GROQ_API_KEY`.
 Other hosted OpenAI-compatible providers require `FLOWFRAME_LLM_PROVIDER`,
 `FLOWFRAME_LLM_BASE_URL`, `FLOWFRAME_LLM_MODEL`, and `FLOWFRAME_LLM_API_KEY`.
@@ -115,8 +145,9 @@ the browser plays the selected local file and captures its audio locally; the
 video and audio are not uploaded. Transcription runs in a modern browser and
 downloads roughly 32 MB of speech-model data plus the runtime from the upstream
 project. Audio timestamps start at zero, so use media that matches the linked
-video and starts at the same point. The wasm runtime and model files are served
-at a pinned revision from the
+video and starts at the same point. A YouTube link by itself cannot be
+transcribed; FlowFrame does not retrieve or extract YouTube audio. The wasm
+runtime and model files are served at a pinned revision from the
 [TinyASR WebAssembly project](https://github.com/dkaraush/tinyasr) and its
 [TelegramMessenger model collection](https://huggingface.co/TelegramMessenger/TinyASR)
 ([Apache-2.0 license](https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE)).
