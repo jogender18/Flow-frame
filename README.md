@@ -29,6 +29,8 @@ transcript excerpt.
 - Plain-language overview followed by editable learning steps.
 - Optional animated, transcript-grounded diagrams for flowcharts, graphs,
   trees, stacks, and queues, with controls to step through cited moments.
+- Built-in interactive BFS walkthrough and agent-architecture demo.
+- GitHub follow and contact links for Jogender.
 - Transcript parsing for timestamped text and WebVTT files.
 - Timestamp links that jump the embedded video to the relevant moment.
 - Optional client-side TinyASR transcription from a user-selected audio or

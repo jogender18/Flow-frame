@@ -13,6 +13,53 @@ app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
+DEMO_VISUALIZATION = {
+    "type": "graph",
+    "title": "Breadth-first search: visit neighbors level by level",
+    "nodes": [
+        {"id": "a", "label": "A"},
+        {"id": "b", "label": "B"},
+        {"id": "c", "label": "C"},
+        {"id": "d", "label": "D"},
+        {"id": "e", "label": "E"},
+    ],
+    "edges": [
+        {"from": "a", "to": "b"},
+        {"from": "a", "to": "c"},
+        {"from": "b", "to": "d"},
+        {"from": "c", "to": "e"},
+    ],
+    "frames": [
+        {
+            "active": ["a"],
+            "caption": "Start at A and add it to the queue.",
+            "timestamp": "00:00:05.000",
+            "seconds": 5,
+            "excerpt": "Start at node A and add it to the queue.",
+        },
+        {
+            "active": ["b", "c"],
+            "caption": "Visit A's neighbors B and C.",
+            "timestamp": "00:00:10.000",
+            "seconds": 10,
+            "excerpt": "From A, visit neighbors B and C.",
+        },
+        {
+            "active": ["d"],
+            "caption": "Continue outward from B to D.",
+            "timestamp": "00:00:15.000",
+            "seconds": 15,
+            "excerpt": "Next, visit D from B.",
+        },
+        {
+            "active": ["e"],
+            "caption": "Continue outward from C to E.",
+            "timestamp": "00:00:20.000",
+            "seconds": 20,
+            "excerpt": "Then visit E from C.",
+        },
+    ],
+}
 
 
 def youtube_video_id(value: str) -> str | None:
@@ -52,6 +99,7 @@ def _render_page(
         summary=summary,
         steps=steps or [],
         visualization=visualization,
+        demo_visualization=DEMO_VISUALIZATION,
         error=error,
     )
 

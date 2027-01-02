@@ -316,6 +316,9 @@ function initializeConceptVisualization(container) {
   caption.setAttribute("aria-live", "polite");
   const jumpButton = createControlButton("Jump to this video moment", "Jump to video ↗");
   jumpButton.classList.add("concept-jump");
+  if (container.dataset.demo === "true" || !document.querySelector("#video-player")) {
+    jumpButton.hidden = true;
+  }
   container.append(title, controls, svg, caption, jumpButton);
   if (data.frames.length < 2) playButton.disabled = true;
 

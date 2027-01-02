@@ -16,6 +16,7 @@
       <nav class="main-nav" aria-label="Main navigation">
         <a class="nav-active" href="#learn">Learn</a>
         <a href="#how-it-works">How it works</a>
+        <a href="#demo">Demo</a>
         <a href="#guide">Your guide</a>
       </nav>
       <a class="nav-cta" href="#create">Start learning <span aria-hidden="true">→</span></a>
@@ -59,6 +60,45 @@
             </div>
             <div class="art-footer"><span class="footer-dot"></span> Your pace, your learning path</div>
           </div>
+        </div>
+      </section>
+
+      <section class="demo-section page-width" id="demo" aria-labelledby="demo-heading">
+        <div class="demo-heading">
+          <p class="eyebrow">TRY A SAMPLE</p>
+          <h2 id="demo-heading">See a concept come to life.</h2>
+          <p>Step through a sample BFS graph, then explore the supplied agent-architecture diagram.</p>
+        </div>
+        <div class="demo-grid">
+          <article class="demo-walkthrough panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">INTERACTIVE WALKTHROUGH</p>
+                <h3>Breadth-first search</h3>
+              </div>
+              <span class="demo-tag">Sample</span>
+            </div>
+            <div
+              class="concept-visualization demo-visualization"
+              data-demo="true"
+              data-visualization='{{ demo_visualization|tojson }}'
+            ></div>
+            <p class="demo-note">Example transcript: “Start at node A and add it to the queue. From A, visit neighbors B and C.”</p>
+          </article>
+          <figure class="demo-architecture panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">SYSTEM DIAGRAM</p>
+                <h3>An AI agent and its tools</h3>
+              </div>
+            </div>
+            <img
+              src="{{ url_for('static', filename='images/agent-architecture-demo.png') }}"
+              alt="Diagram showing a user connected to an agent, with memory, an LLM, an MCP server, and Azure around it."
+              loading="lazy"
+            >
+            <figcaption>A sample architecture diagram with the agent, memory, model, server, and cloud service.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -249,6 +289,19 @@
         </div>
       </section>
     </main>
+    <footer class="site-footer">
+      <div class="page-width footer-content">
+        <div>
+          <p class="eyebrow">MORE FROM JOGENDER</p>
+          <h2>Follow along for more projects.</h2>
+          <p>Explore projects or get in touch through GitHub.</p>
+        </div>
+        <div class="footer-links">
+          <a class="hero-primary" href="https://github.com/jogender18" target="_blank" rel="noopener noreferrer">Follow on GitHub ↗</a>
+          <a class="hero-secondary" href="https://github.com/jogender18" target="_blank" rel="noopener noreferrer">Contact Jogender ↗</a>
+        </div>
+      </div>
+    </footer>
     <script src="{{ url_for('static', filename='tinyasr-transcript.js') }}" defer></script>
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   </body>

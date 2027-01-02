@@ -34,6 +34,16 @@ class FlowFrameRouteTests(unittest.TestCase):
         self.assertIn(b'id="media_file"', response.data)
         self.assertIn(b"video/*", response.data)
         self.assertNotIn(b'name="media_file"', response.data)
+        self.assertIn(b'id="demo"', response.data)
+        self.assertIn(b"agent-architecture-demo.png", response.data)
+        self.assertIn(b"Follow on GitHub", response.data)
+        self.assertIn(b"Contact Jogender", response.data)
+
+    def test_serves_the_agent_architecture_demo_image(self):
+        with self.client.get("/static/images/agent-architecture-demo.png") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.data.startswith(b"\x89PNG"))
+
 
     @patch("app.generate_guide")
     def test_displays_simple_explanation_before_timestamped_steps(self, generate_guide):
