@@ -27,6 +27,8 @@ transcript excerpt.
 
 - Responsive interface for desktop and mobile.
 - Plain-language overview followed by editable learning steps.
+- Optional animated, transcript-grounded diagrams for flowcharts, graphs,
+  trees, stacks, and queues, with controls to step through cited moments.
 - Transcript parsing for timestamped text and WebVTT files.
 - Timestamp links that jump the embedded video to the relevant moment.
 - Optional client-side TinyASR transcription from a user-selected audio or
@@ -61,6 +63,10 @@ transcript excerpt.
   machine as FlowFrame, so transcripts are not sent to a hosted model provider.
 - Ollama must be running and have the selected model available. There is no
   automatic fallback to a hosted provider.
+- Diagrams are only shown when the transcript supplies enough specific,
+  timestamped evidence for a supported structure. They are not visual analysis
+  of the video; if details are missing, FlowFrame keeps the text guide and
+  explains why it could not draw a reliable diagram.
 - Accounts, quizzes, payments, and broad support for every video type are
   outside the MVP.
 

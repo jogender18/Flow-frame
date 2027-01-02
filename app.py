@@ -41,6 +41,7 @@ def _render_page(
     transcript_text: str = "",
     summary: str | None = None,
     steps: list[dict] | None = None,
+    visualization: dict | None = None,
     error: str | None = None,
 ):
     return render_template(
@@ -50,6 +51,7 @@ def _render_page(
         transcript_text=transcript_text,
         summary=summary,
         steps=steps or [],
+        visualization=visualization,
         error=error,
     )
 
@@ -115,6 +117,7 @@ def index():
         video_id=video_id,
         summary=guide["summary"],
         steps=guide["steps"],
+        visualization=guide.get("visualization"),
     )
 
 

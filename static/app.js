@@ -281,3 +281,221 @@ document.querySelectorAll(".remove-step").forEach((button) => {
     list.replaceWith(emptyState);
   });
 });
+
+document.querySelectorAll(".concept-visualization").forEach((container) => {
+  initializeConceptVisualization(container);
+});
+
+function initializeConceptVisualization(container) {
+  let data;
+  try {
+    data = JSON.parse(container.dataset.visualization);
+  } catch {
+    container.textContent = "The transcript-supported diagram could not be loaded.";
+    return;
+  }
+  const title = document.createElement("p");
+  title.className = "concept-title";
+  title.textContent = data.title;
+  const controls = document.createElement("div");
+  controls.className = "concept-controls";
+  const previousButton = createControlButton("Previous frame", "←");
+  const playButton = createControlButton("Play animation", "Play");
+  const nextButton = createControlButton("Next frame", "→");
+  const frameNumber = document.createElement("span");
+  frameNumber.className = "concept-frame-number";
+  controls.append(previousButton, playButton, nextButton, frameNumber);
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("concept-diagram");
+  svg.setAttribute("viewBox", "0 0 720 280");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", data.title);
+  const caption = document.createElement("p");
+  caption.className = "concept-caption";
+  caption.setAttribute("aria-live", "polite");
+  const jumpButton = createControlButton("Jump to this video moment", "Jump to video ↗");
+  jumpButton.classList.add("concept-jump");
+  container.append(title, controls, svg, caption, jumpButton);
+  if (data.frames.length < 2) playButton.disabled = true;
+
+  let currentFrame = 0;
+  let timer;
+  const render = () => {
+    const frame = data.frames[currentFrame];
+    frameNumber.textContent =
+      `Frame ${currentFrame + 1} of ${data.frames.length} · ${frame.timestamp}`;
+    caption.textContent = frame.caption;
+    jumpButton.dataset.seconds = String(frame.seconds);
+    drawConceptFrame(svg, data, frame);
+  };
+  const stop = () => {
+    window.clearInterval(timer);
+    timer = undefined;
+    playButton.textContent = "Play";
+    playButton.setAttribute("aria-label", "Play animation");
+  };
+  const advance = (delta) => {
+    currentFrame = (currentFrame + delta + data.frames.length) % data.frames.length;
+    render();
+  };
+
+  previousButton.addEventListener("click", () => advance(-1));
+  nextButton.addEventListener("click", () => advance(1));
+  playButton.addEventListener("click", () => {
+    if (timer) {
+      stop();
+      return;
+    }
+    playButton.textContent = "Pause";
+    playButton.setAttribute("aria-label", "Pause animation");
+    timer = window.setInterval(() => advance(1), 1800);
+  });
+  jumpButton.addEventListener("click", () => {
+    const player = document.querySelector("#video-player");
+    if (!player) return;
+    const url = new URL(player.src);
+    url.searchParams.set("start", Math.floor(Number(jumpButton.dataset.seconds)));
+    player.src = url.toString();
+  });
+  render();
+}
+
+function createControlButton(label, text) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "concept-control";
+  button.setAttribute("aria-label", label);
+  button.textContent = text;
+  return button;
+}
+
+function drawConceptFrame(svg, data, frame) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const make = (tag, attributes = {}) => {
+    const element = document.createElementNS(namespace, tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, String(value));
+    }
+    return element;
+  };
+  const addText = (parent, text, x, y, className, maxWidth) => {
+    const element = make("text", { x, y, class: className, "text-anchor": "middle" });
+    if (maxWidth) {
+      element.setAttribute("textLength", String(maxWidth));
+      element.setAttribute("lengthAdjust", "spacingAndGlyphs");
+    }
+    element.textContent = text;
+    parent.append(element);
+  };
+  svg.replaceChildren();
+
+  const positions = new Map();
+  if (data.type === "flowchart") {
+    data.nodes.forEach((node, index) => {
+      positions.set(node.id, {
+        x: 100 + (index % 4) * 175,
+        y: 65 + Math.floor(index / 4) * 90,
+      });
+    });
+  } else {
+    data.nodes.forEach((node, index) => {
+      const angle = (2 * Math.PI * index) / data.nodes.length - Math.PI / 2;
+      positions.set(node.id, {
+        x: 360 + Math.cos(angle) * 205,
+        y: 140 + Math.sin(angle) * 100,
+      });
+    });
+  }
+
+  if (["stack", "queue"].includes(data.type)) {
+    drawStructureFrame(svg, data, frame, make, addText);
+    return;
+  }
+
+  if (["flowchart", "tree"].includes(data.type)) {
+    const definitions = make("defs");
+    const marker = make("marker", {
+      id: "concept-arrow",
+      markerWidth: 8,
+      markerHeight: 8,
+      refX: 7,
+      refY: 4,
+      orient: "auto",
+      markerUnits: "strokeWidth",
+    });
+    marker.append(make("path", { d: "M0 0 L8 4 L0 8 z", class: "concept-arrowhead" }));
+    definitions.append(marker);
+    svg.append(definitions);
+  }
+
+  for (const edge of data.edges) {
+    const from = positions.get(edge.from);
+    const to = positions.get(edge.to);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    const ux = dx / length;
+    const uy = dy / length;
+    const edgeOffset = Math.min(
+      58 / Math.max(Math.abs(ux), 0.001),
+      24 / Math.max(Math.abs(uy), 0.001),
+    );
+    svg.append(make("line", {
+      x1: from.x + ux * edgeOffset,
+      y1: from.y + uy * edgeOffset,
+      x2: to.x - ux * edgeOffset,
+      y2: to.y - uy * edgeOffset,
+      class: "concept-edge",
+      ...(data.type === "flowchart" || data.type === "tree"
+        ? { "marker-end": "url(#concept-arrow)" }
+        : {}),
+    }));
+  }
+
+  const active = new Set(frame.active);
+  for (const node of data.nodes) {
+    const { x, y } = positions.get(node.id);
+    const shape = make("rect", {
+      x: x - 58, y: y - 24, width: 116, height: 48, rx: 12,
+      class: `concept-node${active.has(node.id) ? " is-active" : ""}`,
+    });
+    svg.append(shape);
+    addText(svg, node.label, x, y + 4, "concept-node-label", 100);
+  }
+}
+
+function drawStructureFrame(svg, data, frame, make, addText) {
+  const items = frame.items;
+  if (!items.length) {
+    addText(svg, `The ${data.type} is empty`, 360, 145, "concept-direction");
+    return;
+  }
+  if (data.type === "queue") {
+    const itemWidth = Math.min(90, (680 - (items.length - 1) * 8) / items.length);
+    const startX = (720 - items.length * itemWidth - (items.length - 1) * 8) / 2;
+    items.forEach((item, index) => {
+      const x = startX + index * (itemWidth + 8) + itemWidth / 2;
+      svg.append(make("rect", {
+        x: x - itemWidth / 2, y: 112, width: itemWidth, height: 56, rx: 10,
+        class: `concept-node${index === 0 ? " is-active" : ""}`,
+      }));
+      addText(svg, item, x, 145, "concept-node-label", Math.max(12, itemWidth - 8));
+    });
+    addText(svg, "FRONT", startX + itemWidth / 2, 95, "concept-direction");
+    addText(svg, "REAR", startX + (items.length - 1) * (itemWidth + 8) + itemWidth / 2, 200, "concept-direction");
+    return;
+  }
+
+  const itemHeight = Math.min(38, 210 / items.length);
+  items.forEach((item, index) => {
+    const y = 230 - (index + 1) * itemHeight;
+    svg.append(make("rect", {
+      x: 310, y, width: 100, height: itemHeight, rx: 8,
+      class: `concept-node${index === items.length - 1 ? " is-active" : ""}`,
+    }));
+    addText(svg, item, 360, y + itemHeight / 2 + 4, "concept-node-label", 92);
+  });
+  addText(svg, "TOP", 360, Math.max(12, 225 - items.length * itemHeight), "concept-direction");
+  addText(svg, "BOTTOM", 360, 255, "concept-direction");
+}

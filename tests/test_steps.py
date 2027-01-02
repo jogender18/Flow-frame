@@ -7,6 +7,7 @@ from steps import (
     generate_guide,
     parse_generated_guide,
     parse_generated_steps,
+    parse_visualization,
 )
 from transcripts import TranscriptCue
 
@@ -83,6 +84,79 @@ class GenerateStepsTests(unittest.TestCase):
             guide["summary"], "First make a new project. Then open its main file."
         )
         self.assertEqual(len(guide["steps"]), 1)
+        self.assertIsNone(guide["visualization"])
+
+    def test_parses_only_transcript_grounded_visualizations(self):
+        cues = [
+            TranscriptCue(5.0, 9.0, "Connect A to B."),
+            TranscriptCue(10.0, 14.0, "Start at A and visit A."),
+            TranscriptCue(15.0, 19.0, "Then visit B."),
+        ]
+        visualization = {
+            "type": "graph",
+            "title": "Visit the graph",
+            "nodes": [
+                {"id": "a", "label": "A"},
+                {"id": "b", "label": "B"},
+            ],
+            "edges": [
+                {
+                    "from": "a",
+                    "to": "b",
+                    "timestamp": "00:00:05.000",
+                    "excerpt": "Connect A to B.",
+                }
+            ],
+            "frames": [
+                {
+                    "active": ["a"],
+                    "caption": "Start at A.",
+                    "timestamp": "00:00:10.000",
+                    "excerpt": "Start at A and visit A.",
+                },
+                {
+                    "active": ["b"],
+                    "caption": "Visit B.",
+                    "timestamp": "00:00:15.000",
+                    "excerpt": "Then visit B.",
+                },
+            ],
+        }
+
+        parsed = parse_visualization(visualization, cues)
+        self.assertEqual(parsed["type"], "graph")
+        self.assertEqual([frame["seconds"] for frame in parsed["frames"]], [10, 15])
+
+        visualization["frames"][1]["excerpt"] = "Visit C next."
+        self.assertIsNone(parse_visualization(visualization, cues))
+
+    def test_parses_grounded_stack_frames_without_graph_nodes(self):
+        cues = [
+            TranscriptCue(5.0, 9.0, "Push A onto the stack."),
+            TranscriptCue(10.0, 14.0, "Push B on top of A."),
+        ]
+        visualization = {
+            "type": "stack",
+            "title": "Push values onto the stack",
+            "frames": [
+                {
+                    "caption": "Push A.",
+                    "timestamp": "00:00:05.000",
+                    "excerpt": "Push A onto the stack.",
+                    "items": ["A"],
+                },
+                {
+                    "caption": "Push B.",
+                    "timestamp": "00:00:10.000",
+                    "excerpt": "Push B on top of A.",
+                    "items": ["A", "B"],
+                },
+            ],
+        }
+
+        parsed = parse_visualization(visualization, cues)
+
+        self.assertEqual(parsed["frames"][1]["items"], ["A", "B"])
 
     def test_rejects_unmatched_excerpt_and_out_of_order_timestamps(self):
         bad_excerpt = json.dumps(

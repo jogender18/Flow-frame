@@ -48,6 +48,30 @@ class FlowFrameRouteTests(unittest.TestCase):
                     "excerpt": "Create a new project.",
                 }
             ],
+            "visualization": {
+                "type": "flowchart",
+                "title": "Create the project",
+                "nodes": [
+                    {"id": "create", "label": "Create a new project"},
+                    {"id": "open", "label": "Open the main source file"},
+                ],
+                "edges": [
+                    {
+                        "from": "create",
+                        "to": "open",
+                        "timestamp": "00:00:12.000",
+                        "excerpt": "Create a new project.",
+                    }
+                ],
+                "frames": [
+                    {
+                        "active": ["create"],
+                        "caption": "Create the project.",
+                        "timestamp": "00:00:12.000",
+                        "excerpt": "Create a new project.",
+                    }
+                ],
+            },
         }
 
         response = self.client.post(
@@ -62,6 +86,8 @@ class FlowFrameRouteTests(unittest.TestCase):
         self.assertIn(b"In simple words", response.data)
         self.assertIn(b"First make a project, then open its main file.", response.data)
         self.assertIn(b"Step by step", response.data)
+        self.assertIn(b'class="concept-visualization"', response.data)
+        self.assertIn(b'"type": "flowchart"', response.data)
 
 
 if __name__ == "__main__":

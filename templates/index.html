@@ -187,6 +187,30 @@
             {% endif %}
           </section>
 
+          <section class="concept-panel panel" aria-labelledby="concept-heading">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">SEE IT IN ACTION</p>
+                <h3 id="concept-heading">Animated concept map</h3>
+              </div>
+              {% if visualization %}<small class="edit-hint">Grounded in transcript excerpts</small>{% endif %}
+            </div>
+            {% if visualization %}
+              <div
+                class="concept-visualization"
+                data-visualization='{{ visualization|tojson }}'
+              ></div>
+            {% elif steps %}
+              <div class="concept-empty">
+                <p>This transcript doesn’t contain enough specific, timestamped detail to build a reliable diagram. The text guide is still available.</p>
+              </div>
+            {% else %}
+              <div class="concept-empty">
+                <p>A transcript-supported diagram will appear here when a concept can be visualized reliably.</p>
+              </div>
+            {% endif %}
+          </section>
+
           <section class="steps-panel panel" aria-live="polite">
             <div class="panel-heading">
               <div>

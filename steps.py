@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
@@ -28,6 +29,178 @@ def _transcript_for_prompt(cues: Sequence[TranscriptCue]) -> str:
 
 def _normalized_text(value: str) -> str:
     return " ".join(value.split()).casefold()
+
+
+def _grounded_text(value: str, cues: Sequence[TranscriptCue]) -> bool:
+    normalized = _normalized_text(value)
+    if not normalized:
+        return False
+    needle = value.strip() if len(normalized) == 1 else normalized
+    pattern = re.escape(needle).replace(r"\ ", r"\s+")
+    return any(
+        re.search(
+            rf"(?<!\w){pattern}(?!\w)",
+            cue.text,
+            0 if len(normalized) == 1 else re.IGNORECASE,
+        )
+        for cue in cues
+    )
+
+
+def parse_visualization(
+    value: Any, cues: Sequence[TranscriptCue]
+) -> dict[str, Any] | None:
+    supported_types = {"flowchart", "graph", "tree", "stack", "queue"}
+    if not isinstance(value, dict):
+        return None
+    visualization_type = value.get("type")
+    if not isinstance(visualization_type, str) or visualization_type not in supported_types:
+        return None
+
+    is_structure = visualization_type in {"stack", "queue"}
+    max_nodes = 12 if visualization_type == "flowchart" else 8
+    title = value.get("title")
+    nodes = [] if is_structure else value.get("nodes")
+    edges = [] if is_structure else value.get("edges")
+    frames = value.get("frames")
+    if (
+        not isinstance(title, str)
+        or not title.strip()
+        or not isinstance(nodes, list)
+        or (not is_structure and not 2 <= len(nodes) <= max_nodes)
+        or not isinstance(edges, list)
+        or (not is_structure and not edges)
+        or len(edges) > 20
+        or not isinstance(frames, list)
+        or not 1 <= len(frames) <= 20
+    ):
+        return None
+
+    node_ids: set[str] = set()
+    node_labels: dict[str, str] = {}
+    normalized_nodes: list[dict[str, str]] = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            return None
+        node_id = node.get("id")
+        label = node.get("label")
+        if (
+            not isinstance(node_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,20}", node_id)
+            or node_id in node_ids
+            or not isinstance(label, str)
+            or not label.strip()
+            or len(label) > 20
+            or not _grounded_text(label, cues)
+        ):
+            return None
+        node_ids.add(node_id)
+        node_labels[node_id] = label.strip()
+        normalized_nodes.append({"id": node_id, "label": label.strip()})
+
+    normalized_edges: list[dict[str, str]] = []
+    for edge in edges:
+        if not isinstance(edge, dict):
+            return None
+        source = edge.get("from")
+        target = edge.get("to")
+        citation = _visualization_citation(edge, cues)
+        if (
+            not isinstance(source, str)
+            or not isinstance(target, str)
+            or source not in node_ids
+            or target not in node_ids
+            or source == target
+            or citation is None
+            or (
+                visualization_type in {"graph", "tree"}
+                and (
+                    not _grounded_text(node_labels[source], [citation[2]])
+                    or not _grounded_text(node_labels[target], [citation[2]])
+                )
+            )
+        ):
+            return None
+        normalized_edges.append({"from": source, "to": target})
+
+    normalized_frames: list[dict[str, Any]] = []
+    previous_time = -1.0
+    for frame in frames:
+        if not isinstance(frame, dict):
+            return None
+        active = [] if is_structure else frame.get("active", [])
+        citation = _visualization_citation(frame, cues)
+        if (
+            not isinstance(active, list)
+            or (not is_structure and not active)
+            or any(
+                not isinstance(node_id, str) or node_id not in node_ids
+                for node_id in active
+            )
+            or citation is None
+            or citation[0] < previous_time
+            or any(
+                not _grounded_text(node_labels[node_id], [citation[2]])
+                for node_id in active
+            )
+        ):
+            return None
+
+        normalized_frame: dict[str, Any] = {
+            "active": active,
+            "caption": citation[1],
+            "timestamp": format_timestamp(citation[0]),
+            "seconds": citation[0],
+            "excerpt": citation[1],
+        }
+        if is_structure:
+            items = frame.get("items")
+            if (
+                not isinstance(items, list)
+                or len(items) > 10
+                or any(
+                    not isinstance(item, str)
+                    or not item.strip()
+                    or len(item) > 20
+                    or not _grounded_text(item, [citation[2]])
+                    for item in items
+                )
+            ):
+                return None
+            normalized_frame["items"] = [item.strip() for item in items]
+        normalized_frames.append(normalized_frame)
+        previous_time = citation[0]
+
+    return {
+        "type": visualization_type,
+        "title": title.strip()[:100],
+        "nodes": normalized_nodes,
+        "edges": normalized_edges,
+        "frames": normalized_frames,
+    }
+
+
+def _visualization_citation(
+    value: dict[str, Any], cues: Sequence[TranscriptCue]
+) -> tuple[float, str, TranscriptCue] | None:
+    timestamp = value.get("timestamp")
+    excerpt = value.get("excerpt")
+    if not isinstance(timestamp, str) or not isinstance(excerpt, str) or not excerpt.strip():
+        return None
+    try:
+        start = parse_timestamp(timestamp)
+    except ValueError:
+        return None
+    cue = next(
+        (
+            item
+            for item in cues
+            if round(item.start, 3) == round(start, 3)
+            and _normalized_text(excerpt) in _normalized_text(item.text)
+        ),
+        None,
+    )
+    return (start, excerpt.strip()[:500], cue) if cue else None
 
 
 def _generation_config(
@@ -184,6 +357,7 @@ def parse_generated_guide(
     return {
         "summary": summary.strip()[:800],
         "steps": parse_generated_steps(response_text, cues),
+        "visualization": parse_visualization(payload.get("visualization"), cues),
     }
 
 
@@ -199,10 +373,21 @@ def generate_guide(
         "without jargon or invented details. Then create an ordered list of up to "
         "12 practical learning steps. Each step must have a short title, concise "
         "explanation, timestamp copied exactly from a cue start, and an exact "
-        "supporting excerpt copied from the cue at that timestamp. Return only JSON "
-        "with this shape: "
+        "supporting excerpt copied from the cue at that timestamp. Also create an "
+        "optional visualization only when the transcript explicitly supports it. "
+        "Supported types are flowchart, graph, tree, stack, and queue. Use node "
+        "labels and stack/queue item labels that appear verbatim in the transcript. "
+        "Every edge and frame must include a timestamp copied from a cue start and "
+        "an exact excerpt copied from that cue. For stack/queue frames include the "
+        "current items in order; nodes, edges, and active may be omitted. If the "
+        "transcript lacks enough evidence, set "
+        "visualization to null. Return only JSON with this shape: "
         '{"summary":"...","steps":[{"title":"...","explanation":"...",'
-        '"timestamp":"HH:MM:SS.mmm","excerpt":"..."}]}\n\nTranscript:\n'
+        '"timestamp":"HH:MM:SS.mmm","excerpt":"..."}],'
+        '"visualization":{"type":"graph","title":"...","nodes":['
+        '{"id":"a","label":"A"},{"id":"b","label":"B"}],"edges":[{"from":"a","to":"b",'
+        '"timestamp":"HH:MM:SS.mmm","excerpt":"..."}],"frames":['
+        '{"active":["a"],"timestamp":"HH:MM:SS.mmm","excerpt":"..."}]}}\n\nTranscript:\n'
         f"{_transcript_for_prompt(cues)}"
     )
     body = json.dumps(
