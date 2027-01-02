@@ -37,7 +37,7 @@ transcript excerpt.
 ## Technology
 
 - **App:** Python 3.10+, Flask, Jinja templates, vanilla JavaScript and CSS.
-- **Generation:** Qwen 3.8 27B open-weight model, served by Groq.
+- **Generation:** Qwen 3.8 27B open-weight model.
 - **Tests:** Python `unittest`.
 
 ## Privacy and current limitations
@@ -54,8 +54,7 @@ transcript excerpt.
   the guide. TinyASR cannot transcribe audio directly from the YouTube link.
 - The transcript is sent to Groq for generation; the YouTube URL is not sent to
   the model.
-- Generation requires a Groq API key and is unavailable if the Groq service is
-  unavailable. There is no local-model fallback yet.
+ There is no local-model fallback yet.
 - Accounts, quizzes, payments, and broad support for every video type are
   outside the MVP.
 
@@ -82,7 +81,9 @@ python -m pip install -r requirements.txt
 Set your Groq API key and start the app:
 
 ```sh
-export GROQ_API_KEY="your-api-key"
+export MODEL_PROVIDER="ollama"
+export OLLAMA_MODEL="qwen3.8:27b"
+
 flask --app app run --debug
 ```
 
